@@ -4,13 +4,15 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import math
+import re
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_START, Platform
-from homeassistant.core import Event, HomeAssistant, ServiceCall
+from homeassistant.core import Event, HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -38,13 +40,15 @@ def _block_total(kwh: float, tariff: dict) -> float:
 
 def _band_value(kwh: float, bands: list[dict]) -> float:
     result = 0.0
+    # kWh proyectado/medido es float; bandas enteras -> floor para no caer en gaps (B8)
+    kwh_floor = math.floor(max(float(kwh), 0.0))
     for band in bands or []:
         desde = float(band.get("desde", 0))
         hasta = float(band.get("hasta", 0))
         valor = float(band.get("valor", 0))
-        if desde <= kwh <= hasta:
+        if desde <= kwh_floor <= hasta:
             return valor
-        if kwh <= hasta and not band.get("desde"):
+        if kwh_floor <= hasta and not band.get("desde"):
             return valor
     return result
 
@@ -94,6 +98,7 @@ class EpeCoordinator:
         self.values: dict[str, Any] = {}
         self.attrs: dict[str, Any] = {}
         self._lock = asyncio.Lock()
+        self._again = False
         self._unsub_interval = None
         self._unsub_state = None
         self.tariff = EpeStore(hass, "epe_tarifa.tariff", dict(DEFAULT_TARIFF))
@@ -154,6 +159,7 @@ class EpeCoordinator:
             self.dolar._data["venta"] = float(data.get("venta") or 0)
             self.dolar._data["updated"] = data.get("fechaActualizacion")
             await self.dolar.async_save(self.dolar._data)
+            await self.async_recompute()  # B6: refrescar sensor.epe_dolar_oficial_venta
             return True
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("epe_tarifa: dólar no actualizable (%s)", exc)
@@ -256,14 +262,33 @@ class EpeCoordinator:
     # ------------------------------------------------------------------ compute
 
     async def async_recompute(self) -> None:
+        # B10: triggers concurrentes no se descartan; re-ejecutar al soltar el lock
         if self._lock.locked():
+            self._again = True
             return
         async with self._lock:
-            try:
-                await self._compute()
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.exception("epe_tarifa: recompute falló: %s", exc)
+            while True:
+                try:
+                    await self._compute()
+                except Exception as exc:  # noqa: BLE001
+                    _LOGGER.exception("epe_tarifa: recompute falló: %s", exc)
+                if not self._again:
+                    break
+                self._again = False
         self._notify()
+
+    @staticmethod
+    def _state_float(entity) -> float:
+        # B9: no reventar si la fuente está unknown/unavailable/vacía/no numérica
+        if entity is None:
+            return 0.0
+        state = getattr(entity, "state", None)
+        if state in (None, "", "unknown", "unavailable"):
+            return 0.0
+        try:
+            return float(state)
+        except (TypeError, ValueError):
+            return 0.0
 
     async def _compute(self) -> None:
         tariff = self.tariff._data
@@ -281,8 +306,11 @@ class EpeCoordinator:
         # La trifásica solo se conoce al cierre del período: kwh_factura − kwh_red.
         bills_list = self.bills._data.get("list", [])
         last_bill = bills_list[-1] if bills_list else {}
-        kwh_factura = float(last_bill.get("kwh_meter", 0) or 0)
+        # B7: usar period.* como fallback; kwh_meter/trifasica_dia ya no son no-op
+        kwh_factura = float(last_bill.get("kwh_meter") or period.get("kwh_meter") or 0)
         trifasica = float(last_bill.get("kwh_trifasica", 0) or 0)
+        if not trifasica:
+            trifasica = float(period.get("trifasica_dia", 0) or 0) * dias
         trifasica_dia = trifasica / dias if (trifasica > 0 and dias > 0) else 0.0
 
         kwh_epe_bill = kwh_home_bill = 0.0
@@ -361,8 +389,8 @@ class EpeCoordinator:
 
         epe_state = self.hass.states.get(SENSOR_EPE)
         home_state = self.hass.states.get(SENSOR_HOME)
-        epe_diario = float(epe_state.state) if epe_state and epe_state.state not in ("unknown", "unavailable") else 0.0
-        home_diario = float(home_state.state) if home_state and home_state.state not in ("unknown", "unavailable") else 0.0
+        epe_diario = self._state_float(epe_state)
+        home_diario = self._state_float(home_state)
 
         blended = proyectado["total"] / kwh_red_proj if kwh_red_proj > 0 else 0.0
 
@@ -396,8 +424,10 @@ class EpeCoordinator:
         desvio = 0.0
         if last_bill:
             total_factura = float(last_bill.get("total_ars", 0))
-            proy = float(last_bill.get("proyectado", 0))
-            if total_factura:
+            proy_raw = last_bill.get("proyectado")
+            # B5: sin proyectado no inventar desvío=100%
+            if total_factura and proy_raw is not None:
+                proy = float(proy_raw)
                 desvio = (total_factura - proy) / total_factura * 100
         values["total_factura_periodo"] = round(total_factura, 0)
         values["desvio_pct"] = round(desvio, 2)
@@ -535,7 +565,12 @@ class EpeCoordinator:
         kwh_meter = data.get(CONF_KWH_METER)
         if kwh_meter is None and med_ant is not None and med_act is not None:
             kwh_meter = float(med_act) - float(med_ant)
-        kwh_meter = float(kwh_meter)
+        if kwh_meter is None:
+            raise HomeAssistantError("kwh_meter requerido (o medidor_anterior + medidor_actual)")  # B2
+        try:
+            kwh_meter = float(kwh_meter)
+        except (TypeError, ValueError) as exc:
+            raise HomeAssistantError(f"kwh_meter debe ser numérico: {kwh_meter!r}") from exc
         total_ars = float(data[CONF_TOTAL_ARS])
         tstamp = dt.datetime.now().isoformat(timespec="seconds")
 
@@ -550,7 +585,16 @@ class EpeCoordinator:
         period = dict(self.period._data)
         period["start"], period["end"] = start, end
         period["kwh_meter"] = kwh_meter
-        dias = float(period.get("dias", 60))
+        # P8: dias desde (end-start+1) si no se puede usar un period.dias válido
+        try:
+            _s = dt.datetime.strptime(start, "%Y-%m-%d")
+            _e = dt.datetime.strptime(end, "%Y-%m-%d")
+            dias = float((_e - _s).days + 1)
+        except (ValueError, TypeError):
+            dias = float(period.get("dias", 60))
+        if dias <= 0:
+            dias = float(period.get("dias", 60))
+        period["dias"] = dias
         if trifasica > 0:
             period["trifasica_dia"] = round(trifasica / dias, 3)
         await self.period.async_save(period)
@@ -674,10 +718,29 @@ class EpeCoordinator:
         bills = [rec["bill"] for rec in records]
         savings = [rec["saved"] for rec in records if rec.get("saved")]
         savings.sort(key=lambda x: str(x.get("fecha", "")))
+        # B4: ordenar bills (last_bill=bills[-1]) + reconstruir proyectado
+        tariff = self.tariff._data
+        for b in bills:
+            dias = self._bill_dias(b)
+            kwh = float(b.get("kwh_meter", 0) or 0)
+            b["dias"] = dias
+            b["proyectado"] = fancy_total(kwh, tariff, dias / 30.0)["total"] if kwh > 0 else 0.0
+        bills.sort(key=lambda x: (str(x.get("end", "")), str(x.get("fecha", ""))))
         self.bills._data["list"] = bills
         self.savings._data["list"] = savings
         await self.bills.async_save(dict(self.bills._data))
         await self.savings.async_save(dict(self.savings._data))
+        # B4: no dejar `period` stale tras reconstruir bills
+        if bills:
+            last = bills[-1]
+            period = dict(self.period._data)
+            if last.get("start"):
+                period["start"] = last["start"]
+            if last.get("end"):
+                period["end"] = last["end"]
+            period["dias"] = self._bill_dias(last)
+            period["kwh_meter"] = float(last.get("kwh_meter", 0) or 0)
+            await self.period.async_save(period)
         await self.async_recompute()
         return {
             "filas_parseadas": len(records),
@@ -685,6 +748,21 @@ class EpeCoordinator:
             "ahorros": len(savings),
             "ahorro_usd_acumulado": round(sum(float(s.get("ahorro_usd", 0) or 0) for s in savings), 2),
         }
+
+    @staticmethod
+    def _bill_dias(bill: dict) -> float:
+        try:
+            _s = dt.datetime.strptime(str(bill.get("start", "")), "%Y-%m-%d")
+            _e = dt.datetime.strptime(str(bill.get("end", "")), "%Y-%m-%d")
+            n = (_e - _s).days + 1
+            if n > 0:
+                return float(n)
+        except (ValueError, TypeError):
+            pass
+        try:
+            return float(bill.get("dias", 60) or 60)
+        except (TypeError, ValueError):
+            return 60.0
 
     @staticmethod
     def _parse_history_csv(full: str, dolar: float | None) -> list[dict]:
@@ -812,7 +890,10 @@ class EpeCoordinator:
     async def svc_import_cut_month(self, call: ServiceCall) -> dict:
         path = str(call.data[CONF_PATH])
         month = call.data.get(CONF_MONTH)
-        return await self.hass.async_add_executor_job(self._parse_cut_pdf, path, month)
+        extracted = await self.hass.async_add_executor_job(self._parse_cut_pdf, path, month)
+        await self.tariff.async_save(dict(self.tariff._data))  # B3: no async_create_task
+        await self.async_recompute()  # B3: refrescar sensores
+        return extracted
 
     def _parse_cut_pdf(self, path: str, month: str | None) -> dict:
         """Parseo best-effort del Cuadro Tarifario (PDF)."""
@@ -827,25 +908,33 @@ class EpeCoordinator:
             m = re.search(pattern, text, re.IGNORECASE)
             if not m:
                 return default
-            return float(m.group(1).replace(".", "").replace(",", "."))
+            raw = (m.group(1) or (m.group(2) if m.groups() > 1 else None) or "").strip().strip(".,")  # B3
+            if not any(ch.isdigit() for ch in raw):
+                return default
+            try:
+                return float(raw.replace(".", "").replace(",", "."))
+            except ValueError:
+                return default
 
-        cuota = _num(r"Cuota de Servicio.*?([\d.,]+)")
-        p1 = _num(r"Primeros 150.*?([\d.,]+)")
-        p2 = _num(r"Siguientes 150.*?([\d.,]+)")
-        p3 = _num(r"Excedente.*?([\d.,]+)|Excedente de 150.*?([\d.,]+)")
-        ley = _num(r"Ley 12692.*?([\d.,]+)")
+        num = r"(\d[\d.,]*\d|\d)"  # no `[\d.,]+` junk; no capturar 300/150
+        cuota = _num(r"Cuota de Servicio.*?" + num)
+        p1 = _num(r"Primeros 150.*?" + num)
+        p2 = _num(r"Siguientes 150.*?" + num)
+        # B3: no capturar el "300/150" de "Excedente de 300/150 kWh"; group(1) or group(2)
+        p3 = _num(r"Excedente(?:\s+de\s+\d+\s*kWh)?[\s\S]*?" + num)
+        ley = _num(r"Ley 12692.*?" + num)
 
         bands = []
         for m in re.finditer(
             r"(\d{1,3})\s*[–-]?\s*(\d{1,4})\s*kWh.*?([\d.,]{4,})", text, re.IGNORECASE
         ):
-            hasta = int(m.group(2))
-            valor = float(m.group(3).replace(".", "").replace(",", "."))
             try:
-                if 0 < hasta <= 5000:
-                    bands.append({"hasta": hasta, "valor": valor})
+                hasta = int(m.group(2))
+                valor = float(m.group(3).replace(".", "").replace(",", "."))
             except ValueError:
                 continue
+            if 0 < hasta <= 5000:
+                bands.append({"hasta": hasta, "valor": valor})
 
         extracted = {
             "cuota_servicio": cuota,
@@ -862,7 +951,6 @@ class EpeCoordinator:
             if val is not None and key not in ("fuente",):
                 tariff[key] = val
         self.tariff._data = tariff
-        self.hass.async_create_task(self.tariff.async_save(dict(tariff)))
         return extracted
 
 
@@ -892,12 +980,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_START, _started)
 
     def _register(name: str, schema, func) -> None:
-        async def _handler(call: ServiceCall) -> None:
+        async def _handler(call: ServiceCall):
             result = await func(call)
             if isinstance(result, dict):
                 _LOGGER.info("epe_tarifa.%s → %s", name, result)
+            return result  # P1: no descartar resultados
 
-        hass.services.async_register(DOMAIN, name, _handler, schema=schema)
+        hass.services.async_register(
+            DOMAIN, name, _handler, schema=schema, supports_response=SupportsResponse.OPTIONAL
+        )
 
     _register(
         "update_tariff",
