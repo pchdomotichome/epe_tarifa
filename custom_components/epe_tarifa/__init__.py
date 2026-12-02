@@ -20,6 +20,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue, async_delete_issue
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from . import sensor  # noqa: F401
@@ -91,12 +92,11 @@ class EpeStore:
         await self._store.async_save(data)
 
 
-class EpeCoordinator:
+class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Estado en memoria + actualización de sensores + servicios."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self.entities: list = []
+        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=None)
         self.values: dict[str, Any] = {}
         self.attrs: dict[str, Any] = {}
         self._lock = asyncio.Lock()
@@ -140,8 +140,8 @@ class EpeCoordinator:
         await self.hass.async_create_task(self.async_recompute())
 
     def _notify(self) -> None:
-        for entity in list(self.entities):
-            entity.async_write_ha_state()
+        # P2: Coordinated entities se actualizan vía listeners
+        self.async_set_updated_data(dict(self.values))
 
     def _set_repair(self, issue_id: str, active: bool, translation_key: str, placeholders: dict | None = None) -> None:
         # P11: Repairs no bloquean; señalar problemas recuperables. _parse_cut_pdf corre en executor.

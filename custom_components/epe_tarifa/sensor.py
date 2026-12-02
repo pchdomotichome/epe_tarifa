@@ -7,6 +7,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, SENSORS
 
@@ -21,11 +22,10 @@ async def async_setup_entry(
         EpeSensor(coordinator, key, name, unit, icon, device_class, state_class, precision)
         for key, name, unit, icon, device_class, state_class, precision in SENSORS
     ]
-    coordinator.entities.extend(entities)
     async_add_entities(entities)
 
 
-class EpeSensor(SensorEntity):
+class EpeSensor(CoordinatorEntity, SensorEntity):
     """Sensor de solo lectura alimentado por el coordinador."""
 
     _attr_should_poll = False
@@ -42,6 +42,7 @@ class EpeSensor(SensorEntity):
         state_class: str | None,
         precision: int,
     ) -> None:
+        super().__init__(coordinator)
         self._coord = coordinator
         self._key = key
         self._attr_unique_id = f"{DOMAIN}_{key}"
