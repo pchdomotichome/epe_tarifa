@@ -462,7 +462,7 @@ class EpeCoordinator:
             total_factura = float(last_bill.get("total_ars", 0))
             proy_raw = last_bill.get("proyectado")
             # B5: sin proyectado no inventar desvío=100%
-            if total_factura and proy_raw is not None:
+            if total_factura and proy_raw:
                 proy = float(proy_raw)
                 desvio = (total_factura - proy) / total_factura * 100
         values["total_factura_periodo"] = round(total_factura, 0)
@@ -954,7 +954,7 @@ class EpeCoordinator:
             m = re.search(pattern, text, re.IGNORECASE)
             if not m:
                 return default
-            raw = (m.group(1) or (m.group(2) if m.groups() > 1 else None) or "").strip().strip(".,")  # B3
+            raw = (m.group(1) or (m.group(2) if len(m.groups()) > 1 else None) or "").strip().strip(".,")  # B3
             if not any(ch.isdigit() for ch in raw):
                 return default
             try:
