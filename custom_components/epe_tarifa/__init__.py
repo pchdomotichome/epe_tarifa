@@ -101,7 +101,6 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.attrs: dict[str, Any] = {}
         self._lock = asyncio.Lock()
         self._again = False
-        self.available = True
         self._unsub_interval = None
         self._unsub_state = None
         self.tariff = EpeStore(hass, "epe_tarifa.tariff", dict(DEFAULT_TARIFF))
@@ -139,9 +138,13 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _on_state_change(self, _event: Event) -> None:
         await self.hass.async_create_task(self.async_recompute())
 
-    def _notify(self) -> None:
-        # P2: Coordinated entities se actualizan vía listeners
-        self.async_set_updated_data(dict(self.values))
+    def _notify(self, ok: bool = True) -> None:
+        # P2/P5: Coordinated entities se actualizan vía listeners y available = last_update_success
+        self.last_update_success = ok
+        if ok:
+            self.async_set_updated_data(dict(self.values))
+        else:
+            self.async_update_listeners()
 
     def _set_repair(self, issue_id: str, active: bool, translation_key: str, placeholders: dict | None = None) -> None:
         # P11: Repairs no bloquean; señalar problemas recuperables. _parse_cut_pdf corre en executor.
@@ -298,20 +301,21 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._lock.locked():
             self._again = True
             return
+        ok = True
         async with self._lock:
             while True:
                 try:
                     await self._compute()
-                    self.available = True  # P5
+                    ok = True  # P5
                     self._set_repair("recompute", False, "recompute_failed")  # P11
                 except Exception as exc:  # noqa: BLE001
                     _LOGGER.exception("epe_tarifa: recompute falló: %s", exc)
-                    self.available = False  # P5
+                    ok = False  # P5
                     self._set_repair("recompute", True, "recompute_failed", {"error": str(exc)})  # P11
                 if not self._again:
                     break
                 self._again = False
-        self._notify()
+        self._notify(ok)
 
     @staticmethod
     def _state_float(entity) -> float:

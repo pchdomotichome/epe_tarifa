@@ -70,9 +70,7 @@ class EpeSensor(CoordinatorEntity, SensorEntity):
             entry_type=None,
         )
 
-    @property
-    def available(self) -> bool:  # P5
-        return self._coord.available
+    # P5: CoordinatorEntity.available usa coordinator.last_update_success
 
     @property
     def native_value(self):
