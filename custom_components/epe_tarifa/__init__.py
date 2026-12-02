@@ -8,6 +8,7 @@ import math
 import re
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,6 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue, async_delete_issue
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -99,6 +101,7 @@ class EpeCoordinator:
         self.attrs: dict[str, Any] = {}
         self._lock = asyncio.Lock()
         self._again = False
+        self.available = True
         self._unsub_interval = None
         self._unsub_state = None
         self.tariff = EpeStore(hass, "epe_tarifa.tariff", dict(DEFAULT_TARIFF))
@@ -140,6 +143,24 @@ class EpeCoordinator:
         for entity in list(self.entities):
             entity.async_write_ha_state()
 
+    def _set_repair(self, issue_id: str, active: bool, translation_key: str, placeholders: dict | None = None) -> None:
+        # P11: Repairs no bloquean; señalar problemas recuperables. _parse_cut_pdf corre en executor.
+        def _apply() -> None:
+            if active:
+                async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    severity=IssueSeverity.ERROR,
+                    translation_key=translation_key,
+                    translation_placeholders=placeholders or {},
+                )
+            else:
+                async_delete_issue(self.hass, DOMAIN, issue_id)
+
+        self.hass.loop.call_soon_threadsafe(_apply)
+
     # ------------------------------------------------------------------ dólar
 
     async def async_refresh_dolar(self, force: bool = False) -> bool:
@@ -151,18 +172,29 @@ class EpeCoordinator:
                 return False
         try:
             session = async_get_clientsession(self.hass)
-            async with session.get(DOLAR_URL, timeout=20) as resp:
-                if resp.status != 200:
-                    raise HomeAssistantError(f"dolarapi HTTP {resp.status}")
+            timeout = aiohttp.ClientTimeout(total=20)  # P6
+            async with session.get(DOLAR_URL, timeout=timeout) as resp:
+                resp.raise_for_status()  # P6
                 data = await resp.json()
-            self.dolar._data["compra"] = float(data.get("compra") or 0)
-            self.dolar._data["venta"] = float(data.get("venta") or 0)
+            # P6: no silenciar con or 0; datos inválidos -> error, conservar stale + Repairs
+            self.dolar._data["compra"] = float(data["compra"])
+            self.dolar._data["venta"] = float(data["venta"])
             self.dolar._data["updated"] = data.get("fechaActualizacion")
             await self.dolar.async_save(self.dolar._data)
-            await self.async_recompute()  # B6: refrescar sensor.epe_dolar_oficial_venta
+            await self.async_recompute()  # B6
+            self._set_repair("dolar", False, "dolar_unavailable")
             return True
-        except Exception as exc:  # noqa: BLE001
+        except (
+            aiohttp.ClientError,
+            asyncio.TimeoutError,
+            TimeoutError,
+            HomeAssistantError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as exc:  # P6: no `except Exception`
             _LOGGER.warning("epe_tarifa: dólar no actualizable (%s)", exc)
+            self._set_repair("dolar", True, "dolar_unavailable", {"error": str(exc)})  # P11
             return False
 
     # ------------------------------------------------------------------ stats
@@ -270,8 +302,12 @@ class EpeCoordinator:
             while True:
                 try:
                     await self._compute()
+                    self.available = True  # P5
+                    self._set_repair("recompute", False, "recompute_failed")  # P11
                 except Exception as exc:  # noqa: BLE001
                     _LOGGER.exception("epe_tarifa: recompute falló: %s", exc)
+                    self.available = False  # P5
+                    self._set_repair("recompute", True, "recompute_failed", {"error": str(exc)})  # P11
                 if not self._again:
                     break
                 self._again = False
@@ -432,7 +468,7 @@ class EpeCoordinator:
         values["total_factura_periodo"] = round(total_factura, 0)
         values["desvio_pct"] = round(desvio, 2)
 
-        values["dolar_oficial"] = self.dolar._data.get("venta") or 0.0
+        values["dolar_oficial"] = self.dolar._data.get("venta")  # P6: no or 0; unknown si no hay
         attrs["dolar_compra"] = self.dolar._data.get("compra")
         attrs["dolar_updated"] = self.dolar._data.get("updated")
 
@@ -447,9 +483,10 @@ class EpeCoordinator:
         values["meses_restantes"] = 0.0
         if inv_usd > 0 and ahorros:
             faltante = inv_usd - ahorro_usd
-            medio_periodo = sum(ahorros) / len(ahorros)
-            # los ahorros son por período bimestral (~60 días) → base mensual = /2
-            medio_mes = medio_periodo / 2.0
+            # P9: ahorro mensual por (end-start+1); no asumir bimestral /2
+            savings_list = self.savings._data.get("list", [])
+            meses_items = [float(s.get("ahorro_usd", 0) or 0) * 30.0 / self._bill_dias(s) for s in savings_list]
+            medio_mes = sum(meses_items) / len(meses_items) if meses_items else 0.0
             if faltante > 0 and medio_mes > 0:
                 values["meses_restantes"] = round(faltante / medio_mes, 1)
         values["ledger_count"] = len(self.ledger._data.get("list", []))
@@ -664,7 +701,9 @@ class EpeCoordinator:
             "usd": float(data.get(CONF_USD, 0)),
             "ars": float(data.get(CONF_ARS, 0)),
         }
-        self.ledger._data.setdefault("list", []).append(item)
+        items = self.ledger._data.setdefault("list", [])
+        items.append(item)
+        items.sort(key=lambda x: str(x.get("fecha", "")))  # P9
         await self.ledger.async_save(dict(self.ledger._data))
         await self.async_recompute()
         return item
@@ -900,8 +939,15 @@ class EpeCoordinator:
         try:
             from pdfminer.high_level import extract_text
         except ImportError as exc:
+            self._set_repair("pdfminer", True, "pdfminer_missing", {"error": str(exc)})  # P11
             raise HomeAssistantError("pdfminer.six no instalado") from exc
-        text = extract_text(path)
+        try:
+            text = extract_text(path)
+        except Exception as exc:  # noqa: BLE001
+            self._set_repair("cut_pdf", True, "cut_pdf_failed", {"path": path, "error": str(exc)})  # P11
+            raise HomeAssistantError(f"No se pudo leer el PDF del CUT: {exc}") from exc
+        self._set_repair("pdfminer", False, "pdfminer_missing")
+        self._set_repair("cut_pdf", False, "cut_pdf_failed")
         tariff = dict(self.tariff._data)
 
         def _num(pattern: str, default: float | None = None) -> float | None:

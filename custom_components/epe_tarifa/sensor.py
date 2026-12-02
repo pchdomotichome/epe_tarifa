@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, SENSORS
@@ -44,6 +46,7 @@ class EpeSensor(SensorEntity):
         self._key = key
         self._attr_unique_id = f"{DOMAIN}_{key}"
         self._attr_name = name
+        self._attr_translation_key = key  # P3
         self._precision = precision
         if unit:
             self._attr_native_unit_of_measurement = unit
@@ -53,6 +56,22 @@ class EpeSensor(SensorEntity):
             self._attr_device_class = device_class
         if state_class:
             self._attr_state_class = state_class
+        if key == "status":
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC  # P3
+
+    @property
+    def device_info(self) -> DeviceInfo:  # P3
+        return DeviceInfo(
+            identifiers={(DOMAIN, DOMAIN)},
+            name="EPE Tarifa y Amortización",
+            manufacturer="EPE",
+            model="epe_tarifa",
+            entry_type=None,
+        )
+
+    @property
+    def available(self) -> bool:  # P5
+        return self._coord.available
 
     @property
     def native_value(self):

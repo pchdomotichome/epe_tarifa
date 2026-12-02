@@ -24,7 +24,10 @@ update_tariff:
       example: 354.1072
     cap_bands:
       name: Bandas CAP
-      description: "Lista de dicts [{'hasta': 450, 'valor': 8944.22}] (ARS/mes)"
+      description: "Lista de dicts [{'desde':0,'hasta':450,'valor':8944.22}] (ARS/mes)"
+    cap_bands_csv:
+      name: Bandas CAP CSV
+      description: "kWh_bim_min;kWh_bim_max;ars_cap_mes por linea"
     ley12692:
       name: Ley 12692
       description: Energías Renovables, ARS por mes
@@ -77,12 +80,31 @@ register_bill:
       example: "2026-08-21"
     kwh_meter:
       name: kWh medidor
-      required: true
+      required: false
+      description: "Si falta, usa medidor_anterior + medidor_actual"
       example: 359
+    medidor_anterior:
+      name: Medidor anterior
+    medidor_actual:
+      name: Medidor actual
     total_ars:
       name: Total factura (ARS)
       required: true
       example: 151494.88
+    total_sin_fv:
+      name: Total sin FV (ARS)
+    basico:
+      name: Basico (ARS)
+    ley6604:
+      name: Ley 6604 (ARS)
+    ley7797:
+      name: Ley 7797 (ARS)
+    cap:
+      name: CAP (ARS)
+    iva:
+      name: IVA (ARS)
+    ley12692:
+      name: Ley 12692 (ARS)
 
 add_purchase:
   name: Registrar compra
