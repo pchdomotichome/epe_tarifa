@@ -10,8 +10,8 @@
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/pchdomotichome/epe_tarifa",
-  "issue_tracker": "https://github.com/pchdomotichome/epe_tarifa/issues",
   "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/pchdomotichome/epe_tarifa/issues",
   "requirements": [
     "pdfminer.six>=20221105"
   ],
