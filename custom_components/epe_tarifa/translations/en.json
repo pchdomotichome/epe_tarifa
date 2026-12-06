@@ -3,149 +3,237 @@
     "step": {
       "user": {
         "title": "EPE Tarifa",
-        "description": "Crea la integración con los valores por defecto (última factura). Luego ajustá cuadro tarifario y período desde el menú de configuración de la integración.",
+        "description": "Creates the integration with default values (last bill). Then adjust the tariff table and billing period from the integration's configuration menu.",
         "data": {}
       },
       "menu": {
         "title": "EPE Tarifa y Amortización",
-        "description": "Elegí una operación para ejecutar.",
+        "description": "Choose an operation to run.",
         "menu_options": {
-          "add_purchase": "Agregar compra",
-          "update_tariff": "Actualizar CUT",
-          "register_bill": "Registrar factura",
-          "remove_purchase": "Eliminar compra",
-          "import_csv": "Importar histórico CSV",
-          "update_dolar": "Actualizar dólar"
+          "add_purchase": "Add purchase",
+          "update_tariff": "Update tariff table",
+          "register_bill": "Register bill",
+          "remove_purchase": "Remove purchase",
+          "import_csv": "Import history CSV",
+          "update_dolar": "Update dollar rate"
         }
       },
       "add_purchase": {
-        "title": "Agregar compra",
-        "description": "Registra una compra de inversión solar en el ledger para el cálculo de amortización.",
+        "title": "Add purchase",
+        "description": "Records a solar investment purchase in the ledger for the amortization calculation.",
         "data": {
-          "fecha": "Fecha de compra",
-          "producto": "Producto",
-          "usd": "Costo en USD",
-          "ars": "Costo en ARS"
+          "fecha": "Purchase date",
+          "producto": "Product",
+          "usd": "Cost in USD",
+          "ars": "Cost in ARS"
         }
       },
       "remove_purchase": {
-        "title": "Eliminar compra",
-        "description": "Elimina una compra del ledger por índice (0-based). Ver el atributo `ledger` de `sensor.epe_tarifa_datos`.",
+        "title": "Remove purchase",
+        "description": "Removes a purchase from the ledger by index (0-based). See the `ledger` attribute of `sensor.epe_tarifa_datos`.",
         "data": {
-          "index": "Índice (0-based)"
+          "index": "Index (0-based)"
         }
       },
       "update_tariff": {
-        "title": "Actualizar CUT",
-        "description": "Actualiza el cuadro tarifario vigente (mes, cuota, bloques, impuestos, ley 12692 y bandas CAP).",
+        "title": "Update tariff table",
+        "description": "Updates the current tariff table (month, flat fee, blocks, taxes, law 12692 and CAP bands).",
         "data": {
-          "month": "Mes de vigencia (AAAA-MM)",
-          "cuota_servicio": "Cuota de servicio",
-          "p1": "Precio P1 (primeros 150 kWh)",
-          "p2": "Precio P2 (siguientes 150 kWh)",
-          "p3": "Precio P3 (excedente)",
-          "pct_6604": "Ley 6604 (%)",
-          "pct_7797": "Ley 7797 (%)",
-          "pct_iva": "IVA (%)",
-          "ley12692": "Ley 12692 (ARS/mes)",
-          "cap_bands_csv": "Bandas CAP (CSV, opcional)"
+          "month": "Effective month (YYYY-MM)",
+          "cuota_servicio": "Service flat fee",
+          "p1": "Price P1 (first 150 kWh)",
+          "p2": "Price P2 (next 150 kWh)",
+          "p3": "Price P3 (excess)",
+          "pct_6604": "Law 6604 (%)",
+          "pct_7797": "Law 7797 (%)",
+          "pct_iva": "VAT (%)",
+          "ley12692": "Law 12692 (ARS/month)",
+          "cap_bands_csv": "CAP bands (CSV, optional)"
         }
       },
       "register_bill": {
-        "title": "Registrar factura",
-        "description": "Carga la factura real de EPE del período. El consumo se calcula como medidor_actual - medidor_anterior si no se indica.",
+        "title": "Register bill",
+        "description": "Loads the actual EPE bill for the period. Consumption is computed as current meter minus previous meter when not provided.",
         "data": {
-          "start": "Inicio de período",
-          "end": "Fin de período",
-          "kwh_meter": "Consumo (kWh)",
-          "medidor_anterior": "Medidor anterior",
-          "medidor_actual": "Medidor actual",
-          "total_ars": "Total facturado (ARS)",
-          "total_sin_fv": "Total sin FV (ARS)",
-          "basico": "Básico (ARS)",
-          "ley6604": "Ley 6604 (ARS)",
-          "ley7797": "Ley 7797 (ARS)",
+          "start": "Period start",
+          "end": "Period end",
+          "kwh_meter": "Consumption (kWh)",
+          "medidor_anterior": "Previous meter reading",
+          "medidor_actual": "Current meter reading",
+          "total_ars": "Billed total (ARS)",
+          "total_sin_fv": "Total without solar (ARS)",
+          "basico": "Base charge (ARS)",
+          "ley6604": "Law 6604 (ARS)",
+          "ley7797": "Law 7797 (ARS)",
           "cap": "CAP (ARS)",
-          "iva": "IVA (ARS)",
-          "ley12692": "Ley 12692 (ARS)"
+          "iva": "VAT (ARS)",
+          "ley12692": "Law 12692 (ARS)"
         }
       },
       "import_csv": {
-        "title": "Importar histórico CSV",
-        "description": "Importa el histórico de facturas desde el CSV local (reemplaza bills y savings).",
+        "title": "Import history CSV",
+        "description": "Imports the bill history from the local CSV (replaces bills and savings).",
         "data": {
-          "path": "Ruta del CSV (relativa al config)"
+          "path": "CSV path (relative to config)"
         }
       }
     },
     "abort": {
-      "already_configured": "Ya existe una entrada de EPE Tarifa.",
-      "compra_agregada": "Compra agregada correctamente.",
-      "compra_eliminada": "Compra eliminada correctamente.",
-      "cut_actualizado": "CUT actualizado correctamente.",
-      "factura_registrada": "Factura registrada correctamente.",
-      "historico_importado": "Histórico importado correctamente.",
-      "dolar_actualizado": "Dólar actualizado correctamente.",
-      "error_servicio": "Error al ejecutar la operación. Revisá los logs de Home Assistant."
+      "already_configured": "An EPE Tarifa entry already exists.",
+      "compra_agregada": "Purchase added successfully.",
+      "compra_eliminada": "Purchase removed successfully.",
+      "cut_actualizado": "Tariff table updated successfully.",
+      "factura_registrada": "Bill registered successfully.",
+      "historico_importado": "History imported successfully.",
+      "dolar_actualizado": "Dollar rate updated successfully.",
+      "error_servicio": "Error executing the operation. Check the Home Assistant logs."
     },
     "error": {
-      "error_servicio": "No se pudo completar la operación. Revisá los logs."
+      "error_servicio": "Could not complete the operation. Check the logs."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "kwh_red_periodo_anterior": {
+        "name": "Grid kWh previous period"
+      },
+      "kwh_red_periodo_actual": {
+        "name": "Grid kWh current period"
+      },
+      "kwh_home_periodo": {
+        "name": "Home kWh period"
+      },
+      "kwh_trifasica_periodo": {
+        "name": "Three-phase kWh period"
+      },
+      "kwh_trifasica_dia": {
+        "name": "Three-phase kWh per day (est.)"
+      },
+      "kwh_red_dia_estimado": {
+        "name": "Grid kWh per day (est.)"
+      },
+      "kwh_promedio_dia_actual": {
+        "name": "Average daily kWh, current period"
+      },
+      "kwh_max_dia_banda1": {
+        "name": "Max daily kWh for block 1"
+      },
+      "kwh_max_dia_banda2": {
+        "name": "Max daily kWh for block 2"
+      },
+      "costo_epe_dia": {
+        "name": "Energy cost, day"
+      },
+      "costo_ahorro_dia": {
+        "name": "Saved cost, day"
+      },
+      "costo_consumo_dia": {
+        "name": "Home consumption cost, day"
+      },
+      "blended": {
+        "name": "Average price ($/kWh, est.)"
+      },
+      "total_proyectado_periodo": {
+        "name": "Projected period total"
+      },
+      "kwh_red_proyectado": {
+        "name": "Projected grid kWh, period"
+      },
+      "total_factura_periodo": {
+        "name": "Last bill total"
+      },
+      "desvio_pct": {
+        "name": "Estimated vs actual deviation"
+      },
+      "marginal_puro": {
+        "name": "Marginal kWh cost (block 3)"
+      },
+      "marginal_fiscal": {
+        "name": "Marginal kWh cost with taxes"
+      },
+      "kwh_factura_meter": {
+        "name": "Last bill meter kWh"
+      },
+      "dolar_oficial": {
+        "name": "Official dollar (sell)"
+      },
+      "inversion_total_usd": {
+        "name": "Total investment"
+      },
+      "inversion_total_ars": {
+        "name": "Total investment (ARS)"
+      },
+      "ahorro_acumulado_usd": {
+        "name": "Cumulative savings"
+      },
+      "amortizacion_pct": {
+        "name": "Amortization recovered"
+      },
+      "meses_restantes": {
+        "name": "Months to amortize"
+      },
+      "ledger_count": {
+        "name": "Registered purchases"
+      },
+      "status": {
+        "name": "Data"
+      }
     }
   },
   "services": {
     "update_tariff": {
-      "name": "Actualizar tarifa",
-      "description": "Actualiza el cuadro tarifario vigente."
+      "name": "Update tariff",
+      "description": "Updates the current tariff table."
     },
     "set_period": {
-      "name": "Definir período",
-      "description": "Fija la ventana del bimestre."
+      "name": "Set period",
+      "description": "Sets the billing window."
     },
     "register_bill": {
-      "name": "Registrar factura",
-      "description": "Carga la factura real para ahorro y desvío."
+      "name": "Register bill",
+      "description": "Loads the actual bill for savings and deviation."
     },
     "add_purchase": {
-      "name": "Registrar compra",
-      "description": "Agrega gasto de inversión al ledger."
+      "name": "Add purchase",
+      "description": "Adds an investment expense to the ledger."
     },
     "remove_purchase": {
-      "name": "Eliminar compra",
-      "description": "Quita una compra del ledger."
+      "name": "Remove purchase",
+      "description": "Removes a purchase from the ledger."
     },
     "update_dolar_now": {
-      "name": "Actualizar dólar",
-      "description": "Refresca el dólar oficial."
+      "name": "Update dollar rate",
+      "description": "Refreshes the official dollar sell rate."
     },
     "import_history_csv": {
-      "name": "Importar histórico CSV",
-      "description": "Importa facturas históricas y siembra ahorro."
+      "name": "Import history CSV",
+      "description": "Imports historical bills and seeds savings."
     },
     "import_cut_month": {
-      "name": "Importar CUT",
-      "description": "Parsea un PDF del cuadro tarifario."
+      "name": "Import tariff table",
+      "description": "Parses a tariff table PDF."
     },
     "add_saved_period": {
-      "name": "Registrar periodo de ahorro",
-      "description": "Carga un periodo historico de ahorro (kWh y USD)."
+      "name": "Register savings period",
+      "description": "Loads a historical savings period (kWh and USD)."
     }
   },
   "issues": {
     "recompute_failed": {
-      "title": "EPE Tarifa: recalculo fallo",
-      "description": "`epe_tarifa` no pudo recalcular sensores. Ver logs. Error: {error}"
+      "title": "EPE Tarifa: recalculation failed",
+      "description": "`epe_tarifa` could not recalculate sensors. Check the logs. Error: {error}"
     },
     "dolar_unavailable": {
-      "title": "EPE Tarifa: dolar oficial no actualizable",
-      "description": "No se pudo consultar dolarapi; se conserva el valor anterior. Error: {error}"
+      "title": "EPE Tarifa: official dollar rate unavailable",
+      "description": "Could not reach dolarapi; the previous value is kept. Error: {error}"
     },
     "pdfminer_missing": {
-      "title": "EPE Tarifa: pdfminer.six no instalado",
-      "description": "Instala pdfminer.six para `import_cut_month`. Error: {error}"
+      "title": "EPE Tarifa: pdfminer.six not installed",
+      "description": "Install pdfminer.six to use `import_cut_month`. Error: {error}"
     },
     "cut_pdf_failed": {
-      "title": "EPE Tarifa: CUT PDF no parseable",
-      "description": "No se pudo leer `{path}`. Error: {error}"
+      "title": "EPE Tarifa: tariff PDF could not be parsed",
+      "description": "Could not read `{path}`. Error: {error}"
     }
   }
 }
