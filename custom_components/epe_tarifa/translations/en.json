@@ -123,11 +123,11 @@
       "dolar_actualizado": "Dollar rate updated successfully.",
       "error_servicio": "Error executing the operation. Check the Home Assistant logs.",
       "periodo_actualizado": "Period updated successfully.",
-      "ahorro_registrado": "Savings period registered successfully."
+      "ahorro_registrado": "Savings period registered successfully.",
+      "ledger_vacio": "There are no registered purchases in the ledger."
     },
     "error": {
-      "error_servicio": "Could not complete the operation. Check the logs.",
-      "ledger_vacio": "There are no registered purchases in the ledger."
+      "error_servicio": "Could not complete the operation: {error}"
     }
   },
   "options": {
@@ -228,6 +228,11 @@
       "status": {
         "name": "Data"
       }
+    },
+    "number": {
+      "trifasica_dia": {
+        "name": "Three-phase per day"
+      }
     }
   },
   "services": {
@@ -266,6 +271,16 @@
     "add_saved_period": {
       "name": "Register savings period",
       "description": "Loads a historical savings period (kWh and USD)."
+    },
+    "simulate_bill": {
+      "name": "Simulate bill",
+      "description": "Calculates the bill breakdown with the current tariff; nothing is stored.",
+      "fields": {
+        "kwh": {
+          "name": "kWh",
+          "description": "Billing consumption to simulate"
+        }
+      }
     }
   },
   "issues": {

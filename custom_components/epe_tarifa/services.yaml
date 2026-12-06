@@ -184,3 +184,17 @@ import_cut_month:
     month:
       name: Mes de vigencia
       example: "2026-09"
+
+simulate_bill:
+  name: Simular factura
+  description: Calcula el desglose de una factura con la tarifa vigente, sin guardar nada.
+  fields:
+    kwh:
+      name: kWh
+      description: Consumo bimestral a simular
+      required: true
+      example: 420
+      selector:
+        number:
+          min: 0
+          step: any
