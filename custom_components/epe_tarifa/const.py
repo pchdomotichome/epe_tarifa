@@ -1,4 +1,5 @@
 """Constantes del componente EPE Tarifa."""
+
 from __future__ import annotations
 
 DOMAIN = "epe_tarifa"
@@ -53,7 +54,15 @@ SENSORS = [
     ("kwh_trifasica_periodo", "EPE kWh fase trifásica período", "kWh", "mdi:engine", "energy", "total", 2),
     ("kwh_trifasica_dia", "EPE kWh trifásica por día (est.)", "kWh", "mdi:engine", None, "measurement", 3),  # P4
     ("kwh_red_dia_estimado", "EPE kWh red día (est.)", "kWh", "mdi:transmission-tower", None, "measurement", 2),  # P4
-    ("kwh_promedio_dia_actual", "EPE kWh promedio diario período actual", "kWh", "mdi:chart-line", None, "measurement", 2),
+    (
+        "kwh_promedio_dia_actual",
+        "EPE kWh promedio diario período actual",
+        "kWh",
+        "mdi:chart-line",
+        None,
+        "measurement",
+        2,
+    ),
     ("kwh_max_dia_banda1", "EPE kWh máximo diario para banda 1", "kWh", "mdi:speedometer", None, "measurement", 2),
     ("kwh_max_dia_banda2", "EPE kWh máximo diario para banda 2", "kWh", "mdi:speedometer", None, "measurement", 2),
     ("costo_epe_dia", "EPE costo energía día", "ARS", "mdi:cash", "monetary", "total", 0),
@@ -61,11 +70,27 @@ SENSORS = [
     ("costo_consumo_dia", "EPE costo consumo hogar día", "ARS", "mdi:home-lightning-bolt", "monetary", "total", 0),
     ("blended", "EPE precio medio ($/kWh, est.)", "ARS/kWh", "mdi:cash-multiple", None, "measurement", 2),
     ("total_proyectado_periodo", "EPE total proyectado período", "ARS", "mdi:calculator", "monetary", "total", 0),
-    ("kwh_red_proyectado", "EPE kWh red proyectados período", "kWh", "mdi:transmission-tower", None, "measurement", 2),  # P4
+    (
+        "kwh_red_proyectado",
+        "EPE kWh red proyectados período",
+        "kWh",
+        "mdi:transmission-tower",
+        None,
+        "measurement",
+        2,
+    ),  # P4
     ("total_factura_periodo", "EPE total última factura", "ARS", "mdi:file-document", "monetary", "total", 0),
     ("desvio_pct", "EPE desvío estimado vs real", "%", "mdi:compare", None, "measurement", 2),
     ("marginal_puro", "EPE costo marginal kWh (bloque 3)", "ARS/kWh", "mdi:arrow-collapse-up", None, "measurement", 2),
-    ("marginal_fiscal", "EPE costo marginal kWh con impuestos", "ARS/kWh", "mdi:arrow-collapse-up", None, "measurement", 2),
+    (
+        "marginal_fiscal",
+        "EPE costo marginal kWh con impuestos",
+        "ARS/kWh",
+        "mdi:arrow-collapse-up",
+        None,
+        "measurement",
+        2,
+    ),
     ("kwh_factura_meter", "EPE kWh medidor última factura", "kWh", "mdi:counter", "energy", "total", 0),
     ("dolar_oficial", "EPE dólar oficial (venta)", "ARS", "mdi:currency-usd", None, "measurement", 2),
     ("inversion_total_usd", "EPE inversión total", "USD", "mdi:solar-panel", "monetary", "total", 2),

@@ -1,16 +1,18 @@
 """P10: checks puros. Requiere homeassistant para importar el componente; si no, skip."""
+
 from __future__ import annotations
 
 import pytest
 
 pytest.importorskip("homeassistant")
 
-from custom_components.epe_tarifa import (  # noqa: E402
+from custom_components.epe_tarifa import (
     EpeCoordinator,
     _band_value,
     _block_total,
     fancy_total,
 )
+from custom_components.epe_tarifa.const import BLOCKS
 
 TARIFF = {
     "cuota_servicio": 100.0,
@@ -26,9 +28,10 @@ TARIFF = {
 
 
 def test_block_total():
+    # EPE blocks are BLOCKS/BLOCKS/excedente (const.BLOCKS = 150), not 100/100.
     assert _block_total(100, TARIFF) == 100.0
-    assert _block_total(200, TARIFF) == 100.0 * 1 + 100.0 * 2
-    assert _block_total(400, TARIFF) == 100.0 * 1 + 100.0 * 2 + 100.0 * 3
+    assert _block_total(200, TARIFF) == BLOCKS * 1 + (200 - BLOCKS) * 2
+    assert _block_total(400, TARIFF) == BLOCKS * 1 + BLOCKS * 2 + (400 - 2 * BLOCKS) * 3
 
 
 def test_band_value_no_gap_with_float_kwh():  # B8
@@ -52,13 +55,17 @@ def test_parse_cap_bands_csv():
 
 
 def test_bill_dias_from_dates():  # P8
-    assert EpeCoordinator._bill_dias({"start": "2026-06-22", "end": "2026-08-21"}) == 60.0
+    # _bill_dias counts both endpoints: 2026-06-22..2026-08-21 is 60 days apart,
+    # 61 days inclusive. Unknown dates fall back to 60.
+    assert EpeCoordinator._bill_dias({"start": "2026-06-22", "end": "2026-08-21"}) == 61.0
     assert EpeCoordinator._bill_dias({}) == 60.0
 
 
 def test_state_float_safe():  # B9
     class S:
-        def __init__(self, s): self.state = s
+        def __init__(self, s):
+            self.state = s
+
     assert EpeCoordinator._state_float(None) == 0.0
     assert EpeCoordinator._state_float(S("unknown")) == 0.0
     assert EpeCoordinator._state_float(S("")) == 0.0
