@@ -3,8 +3,11 @@ from __future__ import annotations
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, SENSORS
 
@@ -19,11 +22,10 @@ async def async_setup_entry(
         EpeSensor(coordinator, key, name, unit, icon, device_class, state_class, precision)
         for key, name, unit, icon, device_class, state_class, precision in SENSORS
     ]
-    coordinator.entities.extend(entities)
     async_add_entities(entities)
 
 
-class EpeSensor(SensorEntity):
+class EpeSensor(CoordinatorEntity, SensorEntity):
     """Sensor de solo lectura alimentado por el coordinador."""
 
     _attr_should_poll = False
@@ -40,10 +42,12 @@ class EpeSensor(SensorEntity):
         state_class: str | None,
         precision: int,
     ) -> None:
+        super().__init__(coordinator)
         self._coord = coordinator
         self._key = key
         self._attr_unique_id = f"{DOMAIN}_{key}"
         self._attr_name = name
+        self._attr_translation_key = key  # P3
         self._precision = precision
         if unit:
             self._attr_native_unit_of_measurement = unit
@@ -53,6 +57,20 @@ class EpeSensor(SensorEntity):
             self._attr_device_class = device_class
         if state_class:
             self._attr_state_class = state_class
+        if key == "status":
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC  # P3
+
+    @property
+    def device_info(self) -> DeviceInfo:  # P3
+        return DeviceInfo(
+            identifiers={(DOMAIN, DOMAIN)},
+            name="EPE Tarifa y Amortización",
+            manufacturer="EPE",
+            model="epe_tarifa",
+            entry_type=None,
+        )
+
+    # P5: CoordinatorEntity.available usa coordinator.last_update_success
 
     @property
     def native_value(self):

@@ -124,6 +124,28 @@
     "import_cut_month": {
       "name": "Importar CUT",
       "description": "Parsea un PDF del cuadro tarifario."
+    },
+    "add_saved_period": {
+      "name": "Registrar periodo de ahorro",
+      "description": "Carga un periodo historico de ahorro (kWh y USD)."
+    }
+  },
+  "issues": {
+    "recompute_failed": {
+      "title": "EPE Tarifa: recalculo fallo",
+      "description": "`epe_tarifa` no pudo recalcular sensores. Ver logs. Error: {error}"
+    },
+    "dolar_unavailable": {
+      "title": "EPE Tarifa: dolar oficial no actualizable",
+      "description": "No se pudo consultar dolarapi; se conserva el valor anterior. Error: {error}"
+    },
+    "pdfminer_missing": {
+      "title": "EPE Tarifa: pdfminer.six no instalado",
+      "description": "Instala pdfminer.six para `import_cut_month`. Error: {error}"
+    },
+    "cut_pdf_failed": {
+      "title": "EPE Tarifa: CUT PDF no parseable",
+      "description": "No se pudo leer `{path}`. Error: {error}"
     }
   }
 }
