@@ -92,6 +92,94 @@
       "error_servicio": "No se pudo completar la operación. Revisá los logs."
     }
   },
+  "entity": {
+    "sensor": {
+      "kwh_red_periodo_anterior": {
+        "name": "kWh red período anterior"
+      },
+      "kwh_red_periodo_actual": {
+        "name": "kWh red período actual"
+      },
+      "kwh_home_periodo": {
+        "name": "kWh hogar período"
+      },
+      "kwh_trifasica_periodo": {
+        "name": "kWh fase trifásica período"
+      },
+      "kwh_trifasica_dia": {
+        "name": "kWh trifásica por día (est.)"
+      },
+      "kwh_red_dia_estimado": {
+        "name": "kWh red día (est.)"
+      },
+      "kwh_promedio_dia_actual": {
+        "name": "kWh promedio diario período actual"
+      },
+      "kwh_max_dia_banda1": {
+        "name": "kWh máximo diario para banda 1"
+      },
+      "kwh_max_dia_banda2": {
+        "name": "kWh máximo diario para banda 2"
+      },
+      "costo_epe_dia": {
+        "name": "Costo energía día"
+      },
+      "costo_ahorro_dia": {
+        "name": "Costo ahorrado día"
+      },
+      "costo_consumo_dia": {
+        "name": "Costo consumo hogar día"
+      },
+      "blended": {
+        "name": "Precio medio ($/kWh, est.)"
+      },
+      "total_proyectado_periodo": {
+        "name": "Total proyectado período"
+      },
+      "kwh_red_proyectado": {
+        "name": "kWh red proyectados período"
+      },
+      "total_factura_periodo": {
+        "name": "Total última factura"
+      },
+      "desvio_pct": {
+        "name": "Desvío estimado vs real"
+      },
+      "marginal_puro": {
+        "name": "Costo marginal kWh (bloque 3)"
+      },
+      "marginal_fiscal": {
+        "name": "Costo marginal kWh con impuestos"
+      },
+      "kwh_factura_meter": {
+        "name": "kWh medidor última factura"
+      },
+      "dolar_oficial": {
+        "name": "Dólar oficial (venta)"
+      },
+      "inversion_total_usd": {
+        "name": "Inversión total"
+      },
+      "inversion_total_ars": {
+        "name": "Inversión total (ARS)"
+      },
+      "ahorro_acumulado_usd": {
+        "name": "Ahorro acumulado"
+      },
+      "amortizacion_pct": {
+        "name": "Amortización recuperada"
+      },
+      "meses_restantes": {
+        "name": "Meses para amortizar"
+      },
+      "ledger_count": {
+        "name": "Compras registradas"
+      },
+      "status": {
+        "name": "Datos"
+      }
+    }
+  },
   "services": {
     "update_tariff": {
       "name": "Actualizar tarifa",

@@ -45,6 +45,38 @@ Integración personalizada para Home Assistant que controla el **costo de la ene
 - `pdfminer.six` (solo necesaria para `import_cut_month`; se instala automáticamente).
 - Requiere `recorder` y los sensores de contadores diarios de EPE/Home (`sensor.epe_consumo_diario_total`, `sensor.home_consumo_diario_total`) — ver esquema típico con inversor híbrido Sim6000ES.
 
+## Troubleshooting
+
+### Los sensores de EPE Tarifa quedan en 0
+
+La integración no adivina entidades: lee dos entity_id fijos (constantes `SENSOR_EPE` / `SENSOR_HOME` en `const.py`):
+
+| Constante | Entity ID requerido |
+|---|---|
+| `SENSOR_EPE` | `sensor.epe_consumo_diario_total` (consumo de la red/EPE) |
+| `SENSOR_HOME` | `sensor.home_consumo_diario_total` (consumo del hogar) |
+
+Si tus entidades se llaman distinto (por ejemplo tras reinstalar el inversor o recrear las entidades), renombrálas en **Ajustes → Dispositivos y entidades** para que coincidan exactamente con la tabla. Mientras no coincidan, los sensores de EPE Tarifa quedan en 0 y todos los cálculos diarios se anulan.
+
+### Estadísticas de largo plazo y `purge_keep_days`
+
+El consumo del bimestre se calcula en dos pasos, en este orden:
+
+1. **Estadísticas de largo plazo** (serie `sum`) de los dos sensores de la tabla: retención **permanente** en el recorder, no las borra el purgado. Es la fuente correcta y la que usa la integración siempre que exista.
+2. **Historial de estados** como respaldo: solo cubre los últimos `purge_keep_days` días (por defecto **10** en `recorder:`).
+
+Si los dos sensores de consumo **no generan estadísticas de largo plazo** (no aparecen en *Ajustes → Sistema → Diagnóstico → Estadísticas*), un bimestre de 60/61 días supera con creces la retención de 10 días: el historial no llega a cubrir la ventana completa, el consumo queda **subestimado** y la proyección sale artificialmente baja. Soluciones, por orden de preferencia:
+
+- Hacer que los dos sensores generen estadísticas de largo plazo (que tengan `state_class` de energía, p. ej. `total_increasing`), o
+- Subir la retención del recorder para cubrir la ventana de facturación completa:
+
+```yaml
+recorder:
+  purge_keep_days: 65   # bimestre (60/61 días) + margen
+```
+
+`purge_keep_days` solo afecta al historial de estados; las estadísticas de largo plazo no se purgan nunca. Verificá en las estadísticas que las series de `sensor.epe_consumo_diario_total` y `sensor.home_consumo_diario_total` tengan datos cubriendo el período completo del bimestre.
+
 ## Licencia
 
 MIT

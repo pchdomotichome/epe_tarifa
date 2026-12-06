@@ -7,7 +7,5 @@
   "content_in_root": false,
   "zip_release": false,
   "hacs": "2.0.0",
-  "country": ["AR"],
-  "domains": ["epe_tarifa"],
-  "iot_class": "cloud_polling"
+  "country": ["AR"]
 }
