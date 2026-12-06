@@ -123,11 +123,11 @@
       "dolar_actualizado": "Dólar actualizado correctamente.",
       "error_servicio": "Error al ejecutar la operación. Revisá los logs de Home Assistant.",
       "periodo_actualizado": "Período actualizado correctamente.",
-      "ahorro_registrado": "Período de ahorro registrado correctamente."
+      "ahorro_registrado": "Período de ahorro registrado correctamente.",
+      "ledger_vacio": "No hay compras registradas en el ledger."
     },
     "error": {
-      "error_servicio": "No se pudo completar la operación. Revisá los logs.",
-      "ledger_vacio": "No hay compras registradas en el ledger."
+      "error_servicio": "No se pudo completar la operación: {error}"
     }
   },
   "options": {
@@ -228,6 +228,11 @@
       "status": {
         "name": "Datos"
       }
+    },
+    "number": {
+      "trifasica_dia": {
+        "name": "Trifásica por día"
+      }
     }
   },
   "services": {
@@ -266,6 +271,16 @@
     "add_saved_period": {
       "name": "Registrar periodo de ahorro",
       "description": "Carga un periodo historico de ahorro (kWh y USD)."
+    },
+    "simulate_bill": {
+      "name": "Simular factura",
+      "description": "Calcula el desglose de una factura con la tarifa vigente, sin guardar nada.",
+      "fields": {
+        "kwh": {
+          "name": "kWh",
+          "description": "Consumo bimestral a simular"
+        }
+      }
     }
   },
   "issues": {

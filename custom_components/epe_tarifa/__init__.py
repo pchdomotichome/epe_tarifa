@@ -29,7 +29,7 @@ from .const import *
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.NUMBER]
 
 
 def _block_total(kwh: float, tariff: dict) -> float:
@@ -73,6 +73,22 @@ def fancy_total(kwh: float, tariff: dict, meses: float) -> dict[str, float]:
         "iva": round(iva, 2),
         "ley12692": round(ley, 2),
         "total": round(total, 2),
+    }
+
+
+def simulate_bill(kwh: float, tariff: dict, meses: float) -> dict[str, float]:
+    """Simulated bill breakdown for `kwh` with `tariff`; reuses the fancy_total recipe."""
+    ref = fancy_total(kwh, tariff, meses)
+    kwh_f = float(kwh)
+    return {
+        "basico": ref["basico"],
+        "cap": ref["cap"],
+        "leyes": ref["impuestos"],  # leyes 6604 + 7797
+        "iva": ref["iva"],
+        "ley12692": ref["ley12692"],
+        "total": ref["total"],
+        "blended": round(ref["total"] / kwh_f, 2) if kwh_f > 0 else 0.0,
+        "bloque": "P1" if kwh_f <= BLOCKS else ("P2" if kwh_f <= 2 * BLOCKS else "P3"),
     }
 
 
@@ -605,6 +621,12 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.async_recompute()
         return dict(self.period._data)
 
+    async def svc_simulate_bill(self, call: ServiceCall) -> dict:
+        """Simulate a bill with the current tariff; read-only, stores nothing."""
+        kwh = float(call.data["kwh"])
+        meses = float(self.period._data.get("dias", 60)) / 30.0
+        return simulate_bill(kwh, self.tariff._data, meses)
+
     async def svc_register_bill(self, call: ServiceCall) -> dict:
         data = call.data
         start = str(data[CONF_START])
@@ -1085,6 +1107,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             }
         ),
         coordinator.svc_set_period,
+    )
+    _register(
+        "simulate_bill",
+        vol.Schema({vol.Required("kwh"): vol.Coerce(float)}),
+        coordinator.svc_simulate_bill,
     )
     _register(
         "register_bill",

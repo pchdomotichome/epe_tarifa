@@ -31,6 +31,7 @@ Integración personalizada para Home Assistant que controla el **costo de la ene
 | `epe_tarifa.add_purchase` | Agrega una compra al ledger de inversión (fecha, producto, ARS, USD). |
 | `epe_tarifa.update_dolar_now` | Refresca el dólar oficial. |
 | `epe_tarifa.import_cut_month` | Parsea un PDF del Cuadro Tarifario local (`/config/www/epe/*.pdf`). Best-effort. |
+| `epe_tarifa.simulate_bill` | Simula una factura con la tarifa vigente (solo `kwh`) y devuelve el desglose (`basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended`, `bloque`). No guarda nada. |
 
 ## Sensores principales
 
@@ -39,6 +40,17 @@ Integración personalizada para Home Assistant que controla el **costo de la ene
 - `sensor.epe_total_proyectado_periodo`, `sensor.epe_total_factura_periodo`, `sensor.epe_desvio_pct`
 - `sensor.epe_kwh_red_periodo`, `sensor.epe_kwh_trifasica_periodo`, `sensor.epe_kwh_trifasica_dia`
 - `sensor.epe_dolar_oficial`, `sensor.epe_inversion_total_usd`, `sensor.epe_ahorro_acumulado_usd`, `sensor.epe_amortizacion_pct`, `sensor.epe_meses_restantes`
+
+## Sensores fuente configurables
+
+La integración lee dos sensores de energía: **consumo EPE (red)** y **consumo del hogar**.
+Por defecto son `sensor.epe_consumo_diario_total` y `sensor.home_consumo_diario_total`.
+Para cambiarlos: **Ajustes → Dispositivos y entidades → EPE Tarifa → Configurar**, elegí
+los sensores en el selector (solo sensores con `device_class: energy`) y guardá; la entrada
+se recarga sola y todos los cálculos pasan a usar los nuevos sensores.
+
+Para estimar una factura sin registrar nada, usá el servicio `epe_tarifa.simulate_bill`
+con los kWh del bimestre (ver tabla de Servicios).
 
 ## Dependencias
 

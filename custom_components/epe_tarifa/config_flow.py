@@ -138,12 +138,14 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_add_purchase(self, user_input=None):
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("add_purchase", user_input)
                 return self.async_abort(reason="compra_agregada")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_FECHA): DateSelector(),
@@ -152,20 +154,22 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_ARS): _num(),
             }
         )
-        return self.async_show_form(step_id="add_purchase", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="add_purchase", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
     async def async_step_remove_purchase(self, user_input=None):
+        coordinator = self.hass.data.get(DOMAIN)
+        items = coordinator.ledger._data.get("list", []) if coordinator else []
+        if not items:
+            return self.async_abort(reason="ledger_vacio")
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("remove_purchase", user_input)
                 return self.async_abort(reason="compra_eliminada")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
-        coordinator = self.hass.data.get(DOMAIN)
-        items = coordinator.ledger._data.get("list", []) if coordinator else []
-        if not items:
-            errors["base"] = "ledger_vacio"
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         options = [
             {
                 "label": (
@@ -183,18 +187,20 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
             }
         )
-        return self.async_show_form(step_id="remove_purchase", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="remove_purchase", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
     # ----------------------------------------------------------------- CUT
 
     async def async_step_update_tariff(self, user_input=None):
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("update_tariff", user_input)
                 return self.async_abort(reason="cut_actualizado")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_MONTH): TextSelector(),
@@ -211,18 +217,20 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
             }
         )
-        return self.async_show_form(step_id="update_tariff", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="update_tariff", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
     # ---------------------------------------------------------- factura
 
     async def async_step_register_bill(self, user_input=None):
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("register_bill", user_input)
                 return self.async_abort(reason="factura_registrada")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_START): DateSelector(),
@@ -240,35 +248,39 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional("ley12692"): _num(),
             }
         )
-        return self.async_show_form(step_id="register_bill", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="register_bill", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
     # -------------------------------------------------------------- CSV
 
     async def async_step_import_csv(self, user_input=None):
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("import_history_csv", user_input)
                 return self.async_abort(reason="historico_importado")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_PATH, default="www/epe/epe_historico_260921.csv"): TextSelector(),
             }
         )
-        return self.async_show_form(step_id="import_csv", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="import_csv", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
     # ------------------------------------------------------- período/ahorro/CUT
 
     async def async_step_set_period(self, user_input=None):
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("set_period", user_input)
                 return self.async_abort(reason="periodo_actualizado")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Optional(CONF_START): DateSelector(),
@@ -278,32 +290,36 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional("trifasica_dia"): _num(),
             }
         )
-        return self.async_show_form(step_id="set_period", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="set_period", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
     async def async_step_import_cut_month(self, user_input=None):
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("import_cut_month", user_input)
                 return self.async_abort(reason="cut_actualizado")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_PATH): TextSelector(),
                 vol.Optional(CONF_MONTH): TextSelector(),
             }
         )
-        return self.async_show_form(step_id="import_cut_month", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="import_cut_month", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
     async def async_step_add_saved_period(self, user_input=None):
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 await self._call_service("add_saved_period", user_input)
                 return self.async_abort(reason="ahorro_registrado")
             except (HomeAssistantError, ValueError) as exc:
-                errors["base"] = str(exc)
+                errors["base"] = "error_servicio"
+                placeholders["error"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Optional("fecha"): DateSelector(),
@@ -315,7 +331,7 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional("nota"): TextSelector(),
             }
         )
-        return self.async_show_form(step_id="add_saved_period", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="add_saved_period", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
 
 
 class EpeTarifaOptionsFlow(config_entries.OptionsFlow):

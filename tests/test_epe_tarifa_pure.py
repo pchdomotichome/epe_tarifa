@@ -11,8 +11,9 @@ from custom_components.epe_tarifa import (
     _band_value,
     _block_total,
     fancy_total,
+    simulate_bill,
 )
-from custom_components.epe_tarifa.const import BLOCKS
+from custom_components.epe_tarifa.const import BLOCKS, DEFAULT_TARIFF
 
 TARIFF = {
     "cuota_servicio": 100.0,
@@ -71,3 +72,17 @@ def test_state_float_safe():  # B9
     assert EpeCoordinator._state_float(S("")) == 0.0
     assert EpeCoordinator._state_float(S("x")) == 0.0
     assert EpeCoordinator._state_float(S("1.5")) == 1.5
+
+
+def test_simulate_bill_matches_fancy_total():  # Fase 4
+    kwh, meses = 420.0, 2.0
+    sim = simulate_bill(kwh, DEFAULT_TARIFF, meses)
+    ref = fancy_total(kwh, DEFAULT_TARIFF, meses)
+    assert sim["basico"] == ref["basico"]
+    assert sim["cap"] == ref["cap"]
+    assert sim["leyes"] == ref["impuestos"]
+    assert sim["iva"] == ref["iva"]
+    assert sim["ley12692"] == ref["ley12692"]
+    assert sim["total"] == ref["total"]
+    assert sim["blended"] == round(ref["total"] / kwh, 2)
+    assert sim["bloque"] == "P3"
