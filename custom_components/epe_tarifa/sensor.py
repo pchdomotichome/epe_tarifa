@@ -64,7 +64,7 @@ class EpeSensor(CoordinatorEntity, SensorEntity):
     def device_info(self) -> DeviceInfo:  # P3
         return DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
-            name="EPE Tarifa y Amortización",
+            name="EPE Tarifa",
             manufacturer="EPE",
             model="epe_tarifa",
             entry_type=None,
