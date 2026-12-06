@@ -30,6 +30,8 @@ class EpeSensor(CoordinatorEntity, SensorEntity):
 
     _attr_should_poll = False
     _attr_has_entity_name = True
+    # Keep the full bills/ledger/savings lists out of the recorder database.
+    _unrecorded_attributes: frozenset[str] = frozenset({"bills", "ledger", "savings"})
 
     def __init__(
         self,
