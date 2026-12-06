@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from unittest.mock import MagicMock
 
 import pytest
@@ -23,10 +24,14 @@ def _bare_hass() -> MagicMock:
     """Minimal hass stand-in for constructing the coordinator.
 
     Newer HA releases call frame.report_usage() from DataUpdateCoordinator when
-    no config_entry is passed, which raises unless the frame helper was set up
-    (normally done at HA boot). Setting it here keeps the test version-agnostic.
+    no config_entry is passed. That helper needs (a) the frame helper set up
+    (normally done at HA boot) and (b) it hops to the event loop unless the
+    caller is already the loop thread - with a MagicMock loop that hop raises
+    "event loop is shutting down". Match the loop thread id so report_usage
+    runs synchronously and the custom-integration IGNORE branch applies.
     """
     hass = MagicMock()
+    hass.loop_thread_id = threading.get_ident()
     if hasattr(frame, "async_setup"):
         frame.async_setup(hass)
     return hass
