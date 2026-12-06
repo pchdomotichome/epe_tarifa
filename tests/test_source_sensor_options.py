@@ -8,6 +8,8 @@ import pytest
 
 pytest.importorskip("homeassistant")
 
+from homeassistant.helpers import frame
+
 from custom_components.epe_tarifa import EpeCoordinator
 from custom_components.epe_tarifa.const import (
     CONF_SENSOR_EPE,
@@ -17,27 +19,37 @@ from custom_components.epe_tarifa.const import (
 )
 
 
+def _bare_hass() -> MagicMock:
+    """Minimal hass stand-in for constructing the coordinator.
+
+    Newer HA releases call frame.report_usage() from DataUpdateCoordinator when
+    no config_entry is passed, which raises unless the frame helper was set up
+    (normally done at HA boot). Setting it here keeps the test version-agnostic.
+    """
+    hass = MagicMock()
+    if hasattr(frame, "async_setup"):
+        frame.async_setup(hass)
+    return hass
+
+
 def test_source_sensors_default_with_empty_options():
     """Without options the coordinator must use the historical source sensors."""
-    hass = MagicMock()
-    coord = EpeCoordinator(hass, options={})
+    coord = EpeCoordinator(_bare_hass(), options={})
     assert coord.sensor_epe == SENSOR_EPE
     assert coord.sensor_home == SENSOR_HOME
 
 
 def test_source_sensors_absent_options_match_defaults():
     """options=None (entry created before the OptionsFlow existed) == defaults."""
-    hass = MagicMock()
-    coord = EpeCoordinator(hass)
+    coord = EpeCoordinator(_bare_hass())
     assert coord.sensor_epe == SENSOR_EPE
     assert coord.sensor_home == SENSOR_HOME
 
 
 def test_source_sensors_honor_configured_options():
     """Configured options replace the source sensors."""
-    hass = MagicMock()
     coord = EpeCoordinator(
-        hass,
+        _bare_hass(),
         options={
             CONF_SENSOR_EPE: "sensor.custom_epe",
             CONF_SENSOR_HOME: "sensor.custom_home",
