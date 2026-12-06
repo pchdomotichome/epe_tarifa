@@ -8,6 +8,11 @@ VERSION_STORAGE = 1
 SENSOR_EPE = "sensor.epe_consumo_diario_total"
 SENSOR_HOME = "sensor.home_consumo_diario_total"
 
+# Config entry option keys (OptionsFlow). The defaults above are used when the
+# option is absent, so existing installs keep working without migration.
+CONF_SENSOR_EPE = "sensor_epe"
+CONF_SENSOR_HOME = "sensor_home"
+
 DOLAR_URL = "https://dolarapi.com/v1/dolares/oficial"
 DOLAR_STORE = "epe_tarifa.dolar"
 

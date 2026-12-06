@@ -6,6 +6,7 @@ import datetime as dt
 import logging
 import math
 import re
+from collections.abc import Mapping
 from typing import Any
 
 import aiohttp
@@ -95,8 +96,13 @@ class EpeStore:
 class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Estado en memoria + actualización de sensores + servicios."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, options: Mapping[str, Any] | None = None) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=None)
+        # Source sensors from the entry options; empty/absent options keep the
+        # historical defaults, so existing installs behave identically (no migration).
+        opts = dict(options or {})
+        self.sensor_epe = opts.get(CONF_SENSOR_EPE, SENSOR_EPE)
+        self.sensor_home = opts.get(CONF_SENSOR_HOME, SENSOR_HOME)
         self.values: dict[str, Any] = {}
         self.attrs: dict[str, Any] = {}
         self._lock = asyncio.Lock()
@@ -122,7 +128,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.hass, self._on_interval, dt.timedelta(hours=2)
         )
         self._unsub_state = async_track_state_change_event(
-            self.hass, [SENSOR_EPE, SENSOR_HOME], self._on_state_change
+            self.hass, [self.sensor_epe, self.sensor_home], self._on_state_change
         )
         await self.async_refresh_dolar()
 
@@ -356,8 +362,8 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         kwh_epe_bill = kwh_home_bill = 0.0
         if period.get("start") and period.get("end"):
             w_s, w_e = self._window(period)
-            kwh_epe_bill = await self._sum_period(SENSOR_EPE, w_s, w_e)
-            kwh_home_bill = await self._sum_period(SENSOR_HOME, w_s, w_e)
+            kwh_epe_bill = await self._sum_period(self.sensor_epe, w_s, w_e)
+            kwh_home_bill = await self._sum_period(self.sensor_home, w_s, w_e)
 
         now = dt_util.utcnow()
 
@@ -398,12 +404,12 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     break
                 cierre_pendiente = fin
                 kwh_cerrado = await self._sum_period(
-                    SENSOR_EPE, corte.astimezone(dt_util.UTC), fin.astimezone(dt_util.UTC)
+                    self.sensor_epe, corte.astimezone(dt_util.UTC), fin.astimezone(dt_util.UTC)
                 )
                 corte = fin
             inicio_actual = corte.astimezone(dt_util.UTC)
             fin_actual = fin
-            kwh_epe_actual = await self._sum_period(SENSOR_EPE, inicio_actual, now)
+            kwh_epe_actual = await self._sum_period(self.sensor_epe, inicio_actual, now)
             dias_transcurridos = max((now - inicio_actual).days, 1)
             dias_para_cierre = (fin.date() - hoy.date()).days
 
@@ -427,8 +433,8 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         else:
             max_dia_b1 = max_dia_b2 = 0.0
 
-        epe_state = self.hass.states.get(SENSOR_EPE)
-        home_state = self.hass.states.get(SENSOR_HOME)
+        epe_state = self.hass.states.get(self.sensor_epe)
+        home_state = self.hass.states.get(self.sensor_home)
         epe_diario = self._state_float(epe_state)
         home_diario = self._state_float(home_state)
 
@@ -593,6 +599,8 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             period["kwh_meter"] = float(data[CONF_KWH_METER])
         if data.get("dias"):
             period["dias"] = float(data["dias"])
+        if "trifasica_dia" in data:
+            period["trifasica_dia"] = round(float(data["trifasica_dia"]), 3)
         await self.period.async_save(period)
         await self.async_recompute()
         return dict(self.period._data)
@@ -619,8 +627,8 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         tmp["start"], tmp["end"] = start, end
         tmp["kwh_meter"] = kwh_meter
         w_s, w_e = self._window(tmp)
-        kwh_epe = await self._sum_period(SENSOR_EPE, w_s, w_e)
-        kwh_home = await self._sum_period(SENSOR_HOME, w_s, w_e)
+        kwh_epe = await self._sum_period(self.sensor_epe, w_s, w_e)
+        kwh_home = await self._sum_period(self.sensor_home, w_s, w_e)
         trifasica = max(0.0, kwh_meter - kwh_epe)
 
         period = dict(self.period._data)
@@ -1016,10 +1024,16 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Crear coordinaador, plataformas y registrar servicios."""
-    coordinator = EpeCoordinator(hass)
+    coordinator = EpeCoordinator(hass, entry.options)
     await coordinator.async_load()
     hass.data[DOMAIN] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    async def _options_updated(hass_: HomeAssistant, entry_: ConfigEntry) -> None:
+        """Reload the entry when the options (source sensors) change."""
+        await hass_.config_entries.async_reload(entry_.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(_options_updated))
 
     async def _started(_event: Event) -> None:
         await coordinator.async_start()
@@ -1067,6 +1081,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 vol.Optional(CONF_END): cv.string,
                 vol.Optional("dias"): cv.positive_float,
                 vol.Optional(CONF_KWH_METER): cv.positive_float,
+                vol.Optional("trifasica_dia"): vol.All(vol.Coerce(float), vol.Range(min=0)),
             }
         ),
         coordinator.svc_set_period,

@@ -15,7 +15,10 @@
           "register_bill": "Registrar factura",
           "remove_purchase": "Eliminar compra",
           "import_csv": "Importar histórico CSV",
-          "update_dolar": "Actualizar dólar"
+          "update_dolar": "Actualizar dólar",
+          "set_period": "Definir período",
+          "import_cut_month": "Importar Cuadro Tarifario",
+          "add_saved_period": "Registrar período de ahorro"
         }
       },
       "add_purchase": {
@@ -30,9 +33,9 @@
       },
       "remove_purchase": {
         "title": "Eliminar compra",
-        "description": "Elimina una compra del ledger por índice (0-based). Ver el atributo `ledger` de `sensor.epe_tarifa_datos`.",
+        "description": "Seleccioná la compra a eliminar del ledger.",
         "data": {
-          "index": "Índice (0-based)"
+          "index": "Compra (fecha · producto · USD)"
         }
       },
       "update_tariff": {
@@ -76,6 +79,38 @@
         "data": {
           "path": "Ruta del CSV (relativa al config)"
         }
+      },
+      "set_period": {
+        "title": "Definir período de facturación",
+        "description": "Ajusta la ventana del bimestre sin registrar una factura: fechas, días, kWh del medidor y trifásica diaria.",
+        "data": {
+          "start": "Inicio",
+          "end": "Fin",
+          "dias": "Días",
+          "kwh_meter": "kWh del medidor",
+          "trifasica_dia": "Trifásica por día (opcional)"
+        }
+      },
+      "import_cut_month": {
+        "title": "Importar Cuadro Tarifario",
+        "description": "Parsea un PDF del CUT local y actualiza la tarifa vigente.",
+        "data": {
+          "path": "Ruta del PDF",
+          "month": "Mes de vigencia (opcional, YYYY-MM)"
+        }
+      },
+      "add_saved_period": {
+        "title": "Registrar período de ahorro",
+        "description": "Carga un período histórico de ahorro (kWh y USD) para la amortización.",
+        "data": {
+          "fecha": "Fecha",
+          "start": "Inicio",
+          "end": "Fin",
+          "ahorro_kwh": "kWh ahorrados",
+          "ahorro_usd": "USD ahorrados",
+          "dolar": "Dólar de referencia (opcional)",
+          "nota": "Nota (opcional)"
+        }
       }
     },
     "abort": {
@@ -86,10 +121,25 @@
       "factura_registrada": "Factura registrada correctamente.",
       "historico_importado": "Histórico importado correctamente.",
       "dolar_actualizado": "Dólar actualizado correctamente.",
-      "error_servicio": "Error al ejecutar la operación. Revisá los logs de Home Assistant."
+      "error_servicio": "Error al ejecutar la operación. Revisá los logs de Home Assistant.",
+      "periodo_actualizado": "Período actualizado correctamente.",
+      "ahorro_registrado": "Período de ahorro registrado correctamente."
     },
     "error": {
-      "error_servicio": "No se pudo completar la operación. Revisá los logs."
+      "error_servicio": "No se pudo completar la operación. Revisá los logs.",
+      "ledger_vacio": "No hay compras registradas en el ledger."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "EPE Tarifa: sensores fuente",
+        "description": "Elegí los sensores de consumo que usa la integración. Al guardar se recarga la entrada.",
+        "data": {
+          "sensor_epe": "Consumo EPE (red)",
+          "sensor_home": "Consumo del hogar"
+        }
+      }
     }
   },
   "entity": {
