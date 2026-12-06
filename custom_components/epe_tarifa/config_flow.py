@@ -1,25 +1,35 @@
-"""Config flow del componente EPE Tarifa.
+"""Config flow for the EPE Tarifa integration.
 
-Creación: entrada con valores por defecto.
-Reconfiguración: menú de operaciones (agregar compra, actualizar CUT,
-registrar factura, eliminar compra, importar CSV, actualizar dólar) que
-recopilan los datos y disparan el servicio correspondiente del coordinador.
+Create: entry with default values.
+Reconfigure: menu of operations (add purchase, update tariff, register bill,
+remove purchase, import CSV, update dollar, set period, import tariff table,
+register savings period) that collect the data and call the coordinator
+services. Also hosts the OptionsFlow that picks the source sensors.
 """
 from __future__ import annotations
 
 import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
     DateSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
 )
 
 from .const import (
+    CONF_AHORRO_KWH,
+    CONF_AHORRO_USD,
     CONF_ARS,
     CONF_CUOTA,
     CONF_END,
@@ -35,10 +45,14 @@ from .const import (
     CONF_PCT_7797,
     CONF_PCT_IVA,
     CONF_PRODUCTO,
+    CONF_SENSOR_EPE,
+    CONF_SENSOR_HOME,
     CONF_START,
     CONF_TOTAL_ARS,
     CONF_USD,
     DOMAIN,
+    SENSOR_EPE,
+    SENSOR_HOME,
 )
 
 MENU_OPTIONS = [
@@ -48,6 +62,9 @@ MENU_OPTIONS = [
     "remove_purchase",
     "import_csv",
     "update_dolar",
+    "set_period",
+    "import_cut_month",
+    "add_saved_period",
 ]
 
 
@@ -73,6 +90,12 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_import(self, user_input=None):
         return await self.async_step_user(user_input)
 
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> EpeTarifaOptionsFlow:
+        """Return the options flow (config_entry is wired by HA, not by us)."""
+        return EpeTarifaOptionsFlow()
+
     async def async_step_reconfigure(self, user_input=None):
         """Reconfiguración: menú principal con las operaciones disponibles."""
         return await self.async_step_menu()
@@ -94,8 +117,14 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 try:
                     await self._call_service("update_dolar_now", {})
                     return self.async_abort(reason="dolar_actualizado")
-                except Exception:  # noqa: BLE001
+                except (HomeAssistantError, ValueError):
                     return self.async_abort(reason="error_servicio")
+            if option == "set_period":
+                return await self.async_step_set_period()
+            if option == "import_cut_month":
+                return await self.async_step_import_cut_month()
+            if option == "add_saved_period":
+                return await self.async_step_add_saved_period()
         return self.async_show_menu(step_id="menu", menu_options=MENU_OPTIONS)
 
     # ------------------------------------------------------------- helpers
@@ -113,8 +142,8 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await self._call_service("add_purchase", user_input)
                 return self.async_abort(reason="compra_agregada")
-            except Exception:  # noqa: BLE001
-                errors["base"] = "error_servicio"
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_FECHA): DateSelector(),
@@ -131,11 +160,27 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await self._call_service("remove_purchase", user_input)
                 return self.async_abort(reason="compra_eliminada")
-            except Exception:  # noqa: BLE001
-                errors["base"] = "error_servicio"
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
+        coordinator = self.hass.data.get(DOMAIN)
+        items = coordinator.ledger._data.get("list", []) if coordinator else []
+        if not items:
+            errors["base"] = "ledger_vacio"
+        options = [
+            {
+                "label": (
+                    f"{item.get('fecha') or '?'} · {item.get('producto') or '?'} · "
+                    f"{item.get('usd') if item.get('usd') is not None else '?'}"
+                ),
+                "value": str(idx),
+            }
+            for idx, item in enumerate(items)
+        ]
         schema = vol.Schema(
             {
-                vol.Required("index"): _num(0, step=1),
+                vol.Required("index"): SelectSelector(
+                    SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
+                ),
             }
         )
         return self.async_show_form(step_id="remove_purchase", data_schema=schema, errors=errors)
@@ -148,8 +193,8 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await self._call_service("update_tariff", user_input)
                 return self.async_abort(reason="cut_actualizado")
-            except Exception:  # noqa: BLE001
-                errors["base"] = "error_servicio"
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_MONTH): TextSelector(),
@@ -176,8 +221,8 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await self._call_service("register_bill", user_input)
                 return self.async_abort(reason="factura_registrada")
-            except Exception:  # noqa: BLE001
-                errors["base"] = "error_servicio"
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_START): DateSelector(),
@@ -205,11 +250,89 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await self._call_service("import_history_csv", user_input)
                 return self.async_abort(reason="historico_importado")
-            except Exception:  # noqa: BLE001
-                errors["base"] = "error_servicio"
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
         schema = vol.Schema(
             {
                 vol.Required(CONF_PATH, default="www/epe/epe_historico_260921.csv"): TextSelector(),
             }
         )
         return self.async_show_form(step_id="import_csv", data_schema=schema, errors=errors)
+
+    # ------------------------------------------------------- período/ahorro/CUT
+
+    async def async_step_set_period(self, user_input=None):
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                await self._call_service("set_period", user_input)
+                return self.async_abort(reason="periodo_actualizado")
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_START): DateSelector(),
+                vol.Optional(CONF_END): DateSelector(),
+                vol.Optional("dias"): _num(1, step=1),
+                vol.Optional(CONF_KWH_METER): _num(),
+                vol.Optional("trifasica_dia"): _num(),
+            }
+        )
+        return self.async_show_form(step_id="set_period", data_schema=schema, errors=errors)
+
+    async def async_step_import_cut_month(self, user_input=None):
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                await self._call_service("import_cut_month", user_input)
+                return self.async_abort(reason="cut_actualizado")
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_PATH): TextSelector(),
+                vol.Optional(CONF_MONTH): TextSelector(),
+            }
+        )
+        return self.async_show_form(step_id="import_cut_month", data_schema=schema, errors=errors)
+
+    async def async_step_add_saved_period(self, user_input=None):
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                await self._call_service("add_saved_period", user_input)
+                return self.async_abort(reason="ahorro_registrado")
+            except (HomeAssistantError, ValueError) as exc:
+                errors["base"] = str(exc)
+        schema = vol.Schema(
+            {
+                vol.Optional("fecha"): DateSelector(),
+                vol.Optional(CONF_START): DateSelector(),
+                vol.Optional(CONF_END): DateSelector(),
+                vol.Required(CONF_AHORRO_KWH): _num(),
+                vol.Required(CONF_AHORRO_USD): _num(),
+                vol.Optional("dolar"): _num(),
+                vol.Optional("nota"): TextSelector(),
+            }
+        )
+        return self.async_show_form(step_id="add_saved_period", data_schema=schema, errors=errors)
+
+
+class EpeTarifaOptionsFlow(config_entries.OptionsFlow):
+    """Pick the source sensors (EPE / home consumption) for the integration."""
+
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        options = self.config_entry.options
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_SENSOR_EPE, default=options.get(CONF_SENSOR_EPE, SENSOR_EPE)
+                ): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="energy")),
+                vol.Required(
+                    CONF_SENSOR_HOME, default=options.get(CONF_SENSOR_HOME, SENSOR_HOME)
+                ): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="energy")),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

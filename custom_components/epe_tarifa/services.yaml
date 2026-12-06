@@ -65,6 +65,10 @@ set_period:
       name: kWh medidor
       description: Consumo total según medidor de la empresa
       example: 359
+    trifasica_dia:
+      name: Trifásica por día
+      description: Consumo trifásico diario (si no hay factura registrada)
+      example: 0
 
 register_bill:
   name: Registrar factura real
