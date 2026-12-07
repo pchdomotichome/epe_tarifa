@@ -1,8 +1,9 @@
 """Fase 7: estadísticas externas por bimestre facturado.
 
-Usa el recorder REAL (``async_setup_component`` + helpers de
-``pytest_homeassistant``) y las mismas herramientas de lectura que los tests
-de ``sum`` de core: ``statistics_during_period`` + ``async_wait_recording_done``.
+Usa el recorder REAL vía el fixture ``recorder_mock`` de pytest-homeassistant
+(in-memory, con ``async_initialize_recorder``) y las mismas herramientas de
+lectura que los tests de ``sum`` de core: ``statistics_during_period`` +
+``async_wait_recording_done``.
 """
 
 from __future__ import annotations
@@ -16,13 +17,13 @@ import pytest
 # sin él (p. ej. entorno local sin HA) el archivo se salta entero.
 pytest.importorskip("pytest_homeassistant.components.recorder.common")
 
+from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
-from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
-from pytest_homeassistant.components.recorder.common import async_wait_recorder, async_wait_recording_done
+from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
 from custom_components.epe_tarifa import EpeCoordinator
 from custom_components.epe_tarifa.const import DOMAIN, VERSION_STORAGE
@@ -57,12 +58,6 @@ async def _get_meta(hass: HomeAssistant, statistic_ids: set[str]) -> dict:
     return await hass.async_add_executor_job(lambda: get_metadata(hass, statistic_ids=statistic_ids))
 
 
-async def _start_recorder(hass: HomeAssistant) -> None:
-    # recorder.async_setup lee config[DOMAIN]: la key debe existir (vacío = defaults).
-    assert await async_setup_component(hass, "recorder", {"recorder": {}})
-    assert await async_wait_recorder(hass)
-
-
 async def _setup_entry(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={}, title="EPE Tarifa")
     entry.add_to_hass(hass)
@@ -71,13 +66,8 @@ async def _setup_entry(hass: HomeAssistant) -> None:
         await hass.async_block_till_done()
 
 
-async def test_publish_bimester_statistics(hass: HomeAssistant) -> None:
-    """Sin recorder es no-op; con recorder, statistics_during_period devuelve ambas series."""
-    # Guard: recorder aún no configurado → el publish no lanza ni escribe.
-    publish_bimester_statistics(hass, BILLS)
-
-    await _start_recorder(hass)
-
+async def test_publish_bimester_statistics(hass: HomeAssistant, recorder_mock: Recorder) -> None:
+    """statistics_during_period devuelve ambas series con la suma esperada."""
     publish_bimester_statistics(hass, BILLS)
     await async_wait_recording_done(hass)
 
@@ -117,9 +107,14 @@ async def test_publish_bimester_statistics(hass: HomeAssistant) -> None:
     assert costo_meta["mean_type"] == StatisticMeanType.NONE
 
 
-async def test_setup_entry_publishes_stored_bills(hass: HomeAssistant) -> None:
+async def test_publish_without_recorder_is_noop(hass: HomeAssistant) -> None:
+    """Sin recorder configurado el publish no lanza ni escribe."""
+    assert "recorder" not in hass.config.components
+    publish_bimester_statistics(hass, BILLS)  # no-op silencioso
+
+
+async def test_setup_entry_publishes_stored_bills(hass: HomeAssistant, recorder_mock: Recorder) -> None:
     """El arranque de la entrada publica el histórico guardado en los stores."""
-    await _start_recorder(hass)
     store = Store(hass, VERSION_STORAGE, "epe_tarifa.bills")
     await store.async_save({"list": BILLS})
 
@@ -132,9 +127,8 @@ async def test_setup_entry_publishes_stored_bills(hass: HomeAssistant) -> None:
     assert rows[COSTO_STATISTIC_ID][-1]["sum"] == pytest.approx(402494.88)
 
 
-async def test_register_bill_publishes_statistics(hass: HomeAssistant) -> None:
+async def test_register_bill_publishes_statistics(hass: HomeAssistant, recorder_mock: Recorder) -> None:
     """register_bill publica un punto en ambas series (hook del coordinator)."""
-    await _start_recorder(hass)
     await _setup_entry(hass)
 
     await hass.services.async_call(
