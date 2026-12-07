@@ -62,7 +62,7 @@ Integración personalizada para Home Assistant que controla el **costo de la ene
 | 28 | Datos | `sensor.epe_tarifa_datos` | — | — | Diagnóstico: períodos, facturas, ledger y ahorros (atributos). |
 | 29 | Trifásica por día | `number.epe_tarifa_trifasica_por_dia` | kWh | — | Estimación diaria trifásica editable (number de configuración). |
 
-El análisis de `state_class` y de las series de estadísticas de largo plazo de estos sensores está en **[docs/estadisticas.md](docs/estadisticas.md)** (propuesta abierta, sin cambios aplicados).
+El análisis de `state_class` y de las series de estadísticas de largo plazo de estos sensores está en **[docs/estadisticas.md](docs/estadisticas.md)** (propuesta abierta: ningún `state_class` se cambió; las series por bimestre ya se publican por otra vía, ver Energy Dashboard).
 
 ## Servicios (10)
 
@@ -198,6 +198,23 @@ Resumen honesto de lo que dice [docs/estadisticas.md](docs/estadisticas.md):
 - **Si querés sumar el consumo de red en el Energy Dashboard**, el camino es usar un contador `total_increasing` en kWh: el candidato natural es el sensor fuente `sensor.epe_consumo_diario_total`, **si su integración de origen lo publica como `total_increasing`** (verificá su `state_class` ahí; Home Assistant sabe reiniciar contadores `total_increasing` diarios). No hace falta — ni conviene — crear un sensor duplicado en esta integración.
 - **Los `state_class` de esta integración están abiertos a decisión**: la propuesta completa (qué sensor cambiaría, con qué opción y por qué los `costo_*_dia`/proyecciones no son acumulativos) vive en [docs/estadisticas.md](docs/estadisticas.md) y se discute en el issue [#17](https://github.com/pchdomotichome/epe_tarifa/issues/17). No se cambió ningún `state_class` todavía.
 
+### Series que publica esta integración (≥ 0.1.42)
+
+Además de los sensores, la integración publica dos **estadísticas externas** en el recorder —un punto por factura registrada (`register_bill`, `import_history_csv` o el histórico ya guardado), en la fecha de cierre del bimestre a mediodía UTC. Se reimportan completas en cada arranque (upsert idempotente por `start`), sin puntos diarios inventados:
+
+| `statistic_id` | Unidad | Serie |
+|---|---|---|
+| `epe_tarifa:consumo_bimestre` | kWh | `sum` de los kWh del medidor de cada bimestre facturado |
+| `epe_tarifa:costo_bimestre` | ARS | `sum` del total de cada factura |
+
+**Dónde verlas:**
+
+- *Ajustes → Sistema → Estadísticas*: buscá `epe_tarifa` y aparecen las dos series con su unidad y su fuente (`epe_tarifa`).
+- **Gráfico de estadísticas** (`statistics-graph`): en el editor de la tarjeta, el selector de estadísticas incluye las series externas; agregá `epe_tarifa:consumo_bimestre` (la tarjeta acepta directamente el `statistic_id`).
+- **Energy Dashboard → Dispositivos individuales**: `epe_tarifa:consumo_bimestre` es una serie `sum` de fuente externa y puede agregarse como consumo de un dispositivo individual.
+
+**Qué NO hace todavía** (sigue en el issue [#17](https://github.com/pchdomotichome/epe_tarifa/issues/17)): no crea ningún sensor `total_increasing` de consumo de red y no cambia `state_class`, `unique_id` ni `entity_id` de ninguna entidad existente — las series publicadas conviven con los sensores actuales sin tocarlos.
+
 ## Requisitos
 
 - **Home Assistant ≥ 2025.5** (ver `hacs.json`).
@@ -241,7 +258,7 @@ recorder:
 
 ## Estado del proyecto
 
-- **Abierto**: [#17 — `state_class` para estimaciones](https://github.com/pchdomotichome/epe_tarifa/issues/17). La propuesta de tratamiento de las28 series está escrita en [docs/estadisticas.md](docs/estadisticas.md) pero **sin implementar**: ningún `state_class` se cambió.
+- **Abierto**: [#17 — `state_class` para estimaciones](https://github.com/pchdomotichome/epe_tarifa/issues/17). La propuesta de tratamiento de las28 series está escrita en [docs/estadisticas.md](docs/estadisticas.md) y **ningún `state_class` se cambió**; en 0.1.42 se implementó la vía independiente de estadísticas externas por bimestre (ver Energy Dashboard).
 - **Pendiente**: refactor de `custom_components/epe_tarifa/__init__.py` (1200+ líneas) — próxima fase; hasta ahora sólo se le aplicó lint.
 - **Pendiente de ejercicio en runtime**: `diagnostics.py` (descarga de diagnóstico) se agregó en v0.1.39 pero todavía no se probó contra una instalación en vivo.
 - Instalación de ejemplo de tarjetas: [examples/estado-periodo.yaml](examples/estado-periodo.yaml).

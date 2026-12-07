@@ -2,6 +2,25 @@
 
 Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); las versiones siguen el `manifest.json` y cada entrada indica el rango de commits que la compone (verificado con `git log <rango>`).
 
+## [0.1.42] - 2026-12-06 — Fase 7: estadísticas nativas del bimestre
+
+**Rango (contenido):** `bdeb095..97bfff4` (+ documentación de esta entrada).
+
+### Agregado
+
+- `custom_components/epe_tarifa/statistics.py`: publicación de dos series **externas** del recorder con `async_add_external_statistics` — `epe_tarifa:consumo_bimestre` (kWh) y `epe_tarifa:costo_bimestre` (ARS). Un punto por factura registrada, en su fecha de cierre a mediodía UTC, con `sum` acumulado; reimport completo idempotente por `start` en cada arranque (sin puntos diarios inventados) y no-op si `recorder` no está configurado.
+- Hooks de publicación desde el coordinator: arranque de `async_setup_entry`, `register_bill` e `import_history_csv`.
+- `tests/test_statistics.py` con recorder real (`hass` + `async_setup_component("recorder")`): `statistics_during_period` devuelve las dos series con la suma esperada, la reimportación no duplica puntos y `get_metadata` verifica source/unidad/`mean_type`; además cubre los hooks de arranque (store sembrado) y de `register_bill`.
+
+### Documentación
+
+- README (sección Energy Dashboard): tabla de las dos series publicadas, cómo verlas (Ajustes → Sistema → Estadísticas, tarjeta `statistics-graph`, Energy Dashboard → Dispositivos individuales) y qué NO hace todavía (sin sensor `total_increasing`; sigue #17).
+- `docs/estadisticas.md`: sección **"Implementado en 0.1.42"** con las dos series y por qué esta vía no rompe los LTS existentes.
+
+### Cambiado
+
+- Ninguna entidad tocada: cero cambios de `state_class`, `unique_id` o `entity_id`; `_sum_period` y los sensores existentes quedan exactamente igual.
+
 ## [0.1.40] - 2026-12-06 — Fase 5: harness de tests real
 
 **Rango (contenido, rama):** `0cfb9c1..80f7cbb` · **Release:** `854dd11` (el release vive en `main`, reconstruido como commit único con el árbol completo de la rama + bump).
@@ -114,6 +133,7 @@ Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog
 - Roll-forward del bimestre: el nuevo período arranca al vencer el cierre estimado, sin congelar la ventana.
 - Sensores `kwh_promedio_dia_actual`, `kwh_max_dia_banda1` y `kwh_max_dia_banda2`.
 
+[0.1.42]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.40...v0.1.42
 [0.1.40]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.39...v0.1.40
 [0.1.39]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.38...v0.1.39
 [0.1.38]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.37...v0.1.38
