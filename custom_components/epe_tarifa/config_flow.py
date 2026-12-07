@@ -6,10 +6,10 @@ remove purchase, import CSV, update dollar, set period, import tariff table,
 register savings period) that collect the data and call the coordinator
 services. Also hosts the OptionsFlow that picks the source sensors.
 """
+
 from __future__ import annotations
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -19,7 +19,6 @@ from homeassistant.helpers.selector import (
     EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
-    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -130,9 +129,7 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     # ------------------------------------------------------------- helpers
 
     async def _call_service(self, service: str, data: dict) -> None:
-        await self.hass.services.async_call(
-            DOMAIN, service, data, blocking=True, context=self._async_current_context()
-        )
+        await self.hass.services.async_call(DOMAIN, service, data, blocking=True, context=self._async_current_context())
 
     # ------------------------------------------------------------ compras
 
@@ -154,7 +151,9 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_ARS): _num(),
             }
         )
-        return self.async_show_form(step_id="add_purchase", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="add_purchase", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
     async def async_step_remove_purchase(self, user_input=None):
         coordinator = self.hass.data.get(DOMAIN)
@@ -187,7 +186,9 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
             }
         )
-        return self.async_show_form(step_id="remove_purchase", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="remove_purchase", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
     # ----------------------------------------------------------------- CUT
 
@@ -212,12 +213,12 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_PCT_7797): _num(0, step=0.1),
                 vol.Required(CONF_PCT_IVA): _num(0, step=0.1),
                 vol.Required(CONF_LEY12692): _num(),
-                vol.Optional("cap_bands_csv"): TextSelector(
-                    TextSelectorConfig(multiline=True)
-                ),
+                vol.Optional("cap_bands_csv"): TextSelector(TextSelectorConfig(multiline=True)),
             }
         )
-        return self.async_show_form(step_id="update_tariff", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="update_tariff", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
     # ---------------------------------------------------------- factura
 
@@ -248,7 +249,9 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional("ley12692"): _num(),
             }
         )
-        return self.async_show_form(step_id="register_bill", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="register_bill", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
     # -------------------------------------------------------------- CSV
 
@@ -267,7 +270,9 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_PATH, default="www/epe/epe_historico_260921.csv"): TextSelector(),
             }
         )
-        return self.async_show_form(step_id="import_csv", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="import_csv", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
     # ------------------------------------------------------- período/ahorro/CUT
 
@@ -290,7 +295,9 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional("trifasica_dia"): _num(),
             }
         )
-        return self.async_show_form(step_id="set_period", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="set_period", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
     async def async_step_import_cut_month(self, user_input=None):
         errors: dict[str, str] = {}
@@ -308,7 +315,9 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_MONTH): TextSelector(),
             }
         )
-        return self.async_show_form(step_id="import_cut_month", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="import_cut_month", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
     async def async_step_add_saved_period(self, user_input=None):
         errors: dict[str, str] = {}
@@ -331,7 +340,9 @@ class EpeTarifaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional("nota"): TextSelector(),
             }
         )
-        return self.async_show_form(step_id="add_saved_period", data_schema=schema, errors=errors, description_placeholders=placeholders or None)
+        return self.async_show_form(
+            step_id="add_saved_period", data_schema=schema, errors=errors, description_placeholders=placeholders or None
+        )
 
 
 class EpeTarifaOptionsFlow(config_entries.OptionsFlow):
@@ -343,12 +354,12 @@ class EpeTarifaOptionsFlow(config_entries.OptionsFlow):
         options = self.config_entry.options
         schema = vol.Schema(
             {
-                vol.Required(
-                    CONF_SENSOR_EPE, default=options.get(CONF_SENSOR_EPE, SENSOR_EPE)
-                ): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="energy")),
-                vol.Required(
-                    CONF_SENSOR_HOME, default=options.get(CONF_SENSOR_HOME, SENSOR_HOME)
-                ): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="energy")),
+                vol.Required(CONF_SENSOR_EPE, default=options.get(CONF_SENSOR_EPE, SENSOR_EPE)): EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="energy")
+                ),
+                vol.Required(CONF_SENSOR_HOME, default=options.get(CONF_SENSOR_HOME, SENSOR_HOME)): EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="energy")
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

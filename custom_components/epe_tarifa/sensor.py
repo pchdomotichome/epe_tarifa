@@ -1,4 +1,5 @@
 """Plataforma de sensores del componente EPE Tarifa."""
+
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorEntity

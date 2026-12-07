@@ -1,14 +1,15 @@
 [tool.ruff]
 line-length = 120
 extend-exclude = [
-    # Grandfathered until the refactor phase (Fase 1 must not touch these files).
-    "custom_components/epe_tarifa/__init__.py",
-    "custom_components/epe_tarifa/config_flow.py",
-    "custom_components/epe_tarifa/sensor.py",
     # Ruff's markdown formatter would rewrite documentation files.
     "*.md",
 ]
 
 [tool.pytest.ini_options]
+# Required by pytest-homeassistant (pytest-asyncio); see its README.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
 pythonpath = ["."]
 testpaths = ["tests"]

@@ -1,4 +1,5 @@
 """EPE Tarifa y Amortización — integración personalizada."""
+
 from __future__ import annotations
 
 import asyncio
@@ -11,7 +12,6 @@ from typing import Any
 
 import aiohttp
 import voluptuous as vol
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_START, Platform
 from homeassistant.core import Event, HomeAssistant, ServiceCall, SupportsResponse
@@ -25,7 +25,42 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from . import sensor  # noqa: F401
-from .const import *
+from .const import (
+    BLOCKS,
+    CONF_AHORRO_KWH,
+    CONF_AHORRO_USD,
+    CONF_ARS,
+    CONF_CAP_BANDS,
+    CONF_CUOTA,
+    CONF_END,
+    CONF_FECHA,
+    CONF_KWH_METER,
+    CONF_LEY12692,
+    CONF_MONTH,
+    CONF_P1,
+    CONF_P2,
+    CONF_P3,
+    CONF_PATH,
+    CONF_PCT_6604,
+    CONF_PCT_7797,
+    CONF_PCT_IVA,
+    CONF_PRODUCTO,
+    CONF_SENSOR_EPE,
+    CONF_SENSOR_HOME,
+    CONF_START,
+    CONF_TOTAL_ARS,
+    CONF_USD,
+    DEFAULT_DOLAR,
+    DEFAULT_PERIOD,
+    DEFAULT_TARIFF,
+    DOLAR_STORE,
+    DOLAR_URL,
+    DOMAIN,
+    SENSOR_EPE,
+    SENSOR_HOME,
+    SENSORS,
+    VERSION_STORAGE,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -140,9 +175,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.async_recompute()
 
     async def async_start(self) -> None:
-        self._unsub_interval = async_track_time_interval(
-            self.hass, self._on_interval, dt.timedelta(hours=2)
-        )
+        self._unsub_interval = async_track_time_interval(self.hass, self._on_interval, dt.timedelta(hours=2))
         self._unsub_state = async_track_state_change_event(
             self.hass, [self.sensor_epe, self.sensor_home], self._on_state_change
         )
@@ -211,7 +244,6 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return True
         except (
             aiohttp.ClientError,
-            asyncio.TimeoutError,
             TimeoutError,
             HomeAssistantError,
             KeyError,
@@ -256,12 +288,12 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 start,
                 end,
                 [entity],
-                None,         # filters → None
-                False,        # include_start_time_state
-                True,         # significant_changes_only
-                True,         # minimal_response
-                True,         # no_attributes
-                False,        # compressed_state_format
+                None,  # filters → None
+                False,  # include_start_time_state
+                True,  # significant_changes_only
+                True,  # minimal_response
+                True,  # no_attributes
+                False,  # compressed_state_format
             )
             states = rows.get(entity, [])
             if not states:
@@ -290,8 +322,8 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _sum_period_stats(self, entity: str, start: dt.datetime, end: dt.datetime) -> float:
         try:
-            from homeassistant.components.recorder.statistics import statistics_during_period
             from homeassistant.components.recorder import get_instance
+            from homeassistant.components.recorder.statistics import statistics_during_period
         except Exception:  # noqa: BLE001
             return 0.0
         try:
@@ -300,9 +332,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             res = await inst.async_add_executor_job(
                 statistics_during_period, self.hass, start, end, {entity}, "day", None, {"sum"}
             )
-            valid = [
-                float(r["sum"]) for r in res.get(entity, []) if isinstance(r.get("sum"), (int, float))
-            ]
+            valid = [float(r["sum"]) for r in res.get(entity, []) if isinstance(r.get("sum"), (int, float))]
             if valid:
                 return max(valid) - min(valid)
         except Exception as exc:  # noqa: BLE001
@@ -330,8 +360,8 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     await self._compute()
                     ok = True  # P5
                     self._set_repair("recompute", False, "recompute_failed")  # P11
-                except Exception as exc:  # noqa: BLE001
-                    _LOGGER.exception("epe_tarifa: recompute falló: %s", exc)
+                except Exception as exc:
+                    _LOGGER.exception("epe_tarifa: recompute falló")
                     ok = False  # P5
                     self._set_repair("recompute", True, "recompute_failed", {"error": str(exc)})  # P11
                 if not self._again:
@@ -457,8 +487,10 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         blended = proyectado["total"] / kwh_red_proj if kwh_red_proj > 0 else 0.0
 
         marginal_puro = float(tariff.get("p3", 0))
-        marginal_fiscal = marginal_puro * (1 + (float(tariff.get("pct_6604", 0)) + float(tariff.get("pct_7797", 0))) / 100) * (
-            1 + float(tariff.get("pct_iva", 0)) / 100
+        marginal_fiscal = (
+            marginal_puro
+            * (1 + (float(tariff.get("pct_6604", 0)) + float(tariff.get("pct_7797", 0))) / 100)
+            * (1 + float(tariff.get("pct_iva", 0)) / 100)
         )
 
         values["kwh_red_periodo_anterior"] = round(kwh_epe_bill, 2)
@@ -564,16 +596,18 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.tariff._data[key] = float(patch[key])
                 except (TypeError, ValueError):
                     raise HomeAssistantError(f"{key} debe ser numérico") from None
-        if CONF_CAP_BANDS in patch and patch[CONF_CAP_BANDS]:
+        if patch.get(CONF_CAP_BANDS):
             bands = []
             for band in patch[CONF_CAP_BANDS]:
                 if isinstance(band, dict):
                     try:
-                        bands.append({
-                            "desde": float(band.get("desde", 0)),
-                            "hasta": float(band.get("hasta", 999999)),
-                            "valor": float(band.get("valor", 0)),
-                        })
+                        bands.append(
+                            {
+                                "desde": float(band.get("desde", 0)),
+                                "hasta": float(band.get("hasta", 999999)),
+                                "valor": float(band.get("valor", 0)),
+                            }
+                        )
                     except (TypeError, ValueError):
                         continue
             if bands:
@@ -977,7 +1011,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise HomeAssistantError("pdfminer.six no instalado") from exc
         try:
             text = extract_text(path)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             self._set_repair("cut_pdf", True, "cut_pdf_failed", {"path": path, "error": str(exc)})  # P11
             raise HomeAssistantError(f"No se pudo leer el PDF del CUT: {exc}") from exc
         self._set_repair("pdfminer", False, "pdfminer_missing")
@@ -1005,9 +1039,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ley = _num(r"Ley 12692.*?" + num)
 
         bands = []
-        for m in re.finditer(
-            r"(\d{1,3})\s*[–-]?\s*(\d{1,4})\s*kWh.*?([\d.,]{4,})", text, re.IGNORECASE
-        ):
+        for m in re.finditer(r"(\d{1,3})\s*[–-]?\s*(\d{1,4})\s*kWh.*?([\d.,]{4,})", text, re.IGNORECASE):
             try:
                 hasta = int(m.group(2))
                 valor = float(m.group(3).replace(".", "").replace(",", "."))
@@ -1072,9 +1104,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 _LOGGER.info("epe_tarifa.%s → %s", name, result)
             return result  # P1: no descartar resultados
 
-        hass.services.async_register(
-            DOMAIN, name, _handler, schema=schema, supports_response=SupportsResponse.OPTIONAL
-        )
+        hass.services.async_register(DOMAIN, name, _handler, schema=schema, supports_response=SupportsResponse.OPTIONAL)
 
     _register(
         "update_tariff",
