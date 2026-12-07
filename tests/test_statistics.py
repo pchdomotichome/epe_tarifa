@@ -58,7 +58,8 @@ async def _get_meta(hass: HomeAssistant, statistic_ids: set[str]) -> dict:
 
 
 async def _start_recorder(hass: HomeAssistant) -> None:
-    assert await async_setup_component(hass, "recorder", {})
+    # recorder.async_setup lee config[DOMAIN]: la key debe existir (vacío = defaults).
+    assert await async_setup_component(hass, "recorder", {"recorder": {}})
     assert await async_wait_recorder(hass)
 
 
