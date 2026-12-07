@@ -16,7 +16,8 @@ _MAX = 60000
 
 
 def _annotate(kind: str, text: str) -> None:
-    print(f"::error::{kind}: {text[:_MAX]}", flush=True)
+    # Leading newline: pytest's progress characters ("F", ".") share the line.
+    print(f"\n::error::{kind}: {text[:_MAX]}", flush=True)
 
 
 def pytest_collectreport(report: Any) -> None:
