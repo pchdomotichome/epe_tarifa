@@ -1,10 +1,6 @@
 [tool.ruff]
 line-length = 120
 extend-exclude = [
-    # Grandfathered until the refactor phase (Fase 1 must not touch these files).
-    "custom_components/epe_tarifa/__init__.py",
-    "custom_components/epe_tarifa/config_flow.py",
-    "custom_components/epe_tarifa/sensor.py",
     # Ruff's markdown formatter would rewrite documentation files.
     "*.md",
 ]
