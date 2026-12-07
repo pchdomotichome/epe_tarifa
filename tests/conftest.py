@@ -32,9 +32,15 @@ def pytest_exception_interact(node: Any, call: Any, report: Any) -> None:
         return
     excinfo = getattr(call, "excinfo", None)
     if excinfo is not None:
-        _annotate(f"{node.nodeid} [{report.when}]", str(excinfo.getrepr(style="short")))
+        body = str(excinfo.getrepr(style="short"))
     else:
-        _annotate(f"{node.nodeid} [{report.when}]", str(report.longrepr))
+        body = str(report.longrepr)
+    # Adjuntar lo capturado (stdout + logs de HA): los fallos de setup sólo
+    # aparecen ahí y los cuerpos de log de Actions no se pueden descargar.
+    captured = "\n".join(content for _title, content in report.sections if content)
+    if captured:
+        body = f"{body}\n--- captured ---\n{captured}"
+    _annotate(f"{node.nodeid} [{report.when}]", body)
 
 
 def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: Any) -> None:
