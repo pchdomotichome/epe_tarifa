@@ -1,5 +1,10 @@
 # EPE Tarifa y Amortización
 
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-%3E%3D2025.5-blue.svg)](https://www.home-assistant.io/)
+[![Release](https://img.shields.io/github/v/release/pchdomotichome/epe_tarifa)](https://github.com/pchdomotichome/epe_tarifa/releases)
+[![CI](https://github.com/pchdomotichome/epe_tarifa/actions/workflows/ci.yml/badge.svg)](https://github.com/pchdomotichome/epe_tarifa/actions/workflows/ci.yml)
+
 Integración personalizada para Home Assistant que controla el **costo de la energía eléctrica de EPE (Empresa Provincial de la Energía, Santa Fe, Argentina)** y el **ahorro generado por el sistema solar**, con cálculo de amortización de la inversión en dólares.
 
 > Proyecto personal, no afiliado a EPE. Los valores del cuadro tarifario se actualizan manualmente (o importando el PDF del CUT) y son responsabilidad del usuario.
@@ -21,25 +26,161 @@ Integración personalizada para Home Assistant que controla el **costo de la ene
 4. Instalar y reiniciar Home Assistant
 5. Agregar la integración: **Ajustes → Dispositivos y servicios → Agregar integración → EPE Tarifa**
 
-## Servicios
+## Entidades (29)
+
+28 sensores + 1 number, generados desde `const.SENSORS` y `number.py`. Los `entity_id` son los de una instalación limpia con la interfaz en español (el number depende del idioma de la interfaz; los sensores no — sus nombres vienen de `const.py`). Si en tu instalación existente renombraste entidades, rige lo que hayas configurado.
+
+| # | Nombre visible | Entidad | Unidad | device_class | Qué significa |
+|---|---|---|---|---|---|
+| 1 | kWh red período anterior | `sensor.epe_tarifa_kwh_red_periodo_anterior` | kWh | energy | Consumo de red del bimestre anterior (factura ya cerrada). |
+| 2 | kWh red período actual | `sensor.epe_tarifa_kwh_red_periodo_actual` | kWh | energy | Consumo de red acumulado del bimestre en curso. |
+| 3 | kWh hogar período | `sensor.epe_tarifa_kwh_hogar_periodo` | kWh | energy | Consumo total del hogar en el bimestre en curso. |
+| 4 | kWh fase trifásica período | `sensor.epe_tarifa_kwh_fase_trifasica_periodo` | kWh | energy | Parte trifásica estimada del bimestre en curso. |
+| 5 | kWh trifásica por día (est.) | `sensor.epe_tarifa_kwh_trifasica_por_dia_est` | kWh | — | Estimación diaria de consumo trifásico (editable con el number). |
+| 6 | kWh red día (est.) | `sensor.epe_tarifa_kwh_red_dia_est` | kWh | — | Consumo de red estimado del día en curso. |
+| 7 | kWh promedio diario período actual | `sensor.epe_tarifa_kwh_promedio_diario_periodo_actual` | kWh | — | Promedio diario de red del bimestre en curso. |
+| 8 | kWh máximo diario para banda 1 | `sensor.epe_tarifa_kwh_maximo_diario_para_banda_1` | kWh | — | Máximo diario para cerrar el bimestre sin pasar al bloque 2. |
+| 9 | kWh máximo diario para banda 2 | `sensor.epe_tarifa_kwh_maximo_diario_para_banda_2` | kWh | — | Máximo diario para cerrar el bimestre sin pasar al bloque 3. |
+| 10 | Costo energía día | `sensor.epe_tarifa_costo_energia_dia` | ARS | monetary | Costo del día de energía EPE, a precio medio del período. |
+| 11 | Costo ahorrado día | `sensor.epe_tarifa_costo_ahorrado_dia` | ARS | monetary | Costo ahorrado hoy por el sistema solar. |
+| 12 | Costo consumo hogar día | `sensor.epe_tarifa_costo_consumo_hogar_dia` | ARS | monetary | Costo total del hogar hoy (EPE + ahorro). |
+| 13 | Precio medio ($/kWh, est.) | `sensor.epe_tarifa_precio_medio_kwh_est` | ARS/kWh | — | Precio medio ponderado del período (ARS/kWh). |
+| 14 | Total proyectado período | `sensor.epe_tarifa_total_proyectado_periodo` | ARS | monetary | Total en ARS proyectado para cerrar el bimestre al ritmo actual. |
+| 15 | kWh red proyectados período | `sensor.epe_tarifa_kwh_red_proyectados_periodo` | kWh | — | kWh de red proyectados para cerrar el bimestre. |
+| 16 | Total última factura | `sensor.epe_tarifa_total_ultima_factura` | ARS | monetary | Total en ARS de la última factura registrada. |
+| 17 | Desvío estimado vs real | `sensor.epe_tarifa_desvio_estimado_vs_real` | % | — | Desvío % entre la estimación diaria y la factura real. |
+| 18 | Costo marginal kWh (bloque 3) | `sensor.epe_tarifa_costo_marginal_kwh_bloque_3` | ARS/kWh | — | Costo del último kWh del bloque 3, sin impuestos. |
+| 19 | Costo marginal kWh con impuestos | `sensor.epe_tarifa_costo_marginal_kwh_con_impuestos` | ARS/kWh | — | Costo del último kWh del bloque 3, con impuestos. |
+| 20 | kWh medidor última factura | `sensor.epe_tarifa_kwh_medidor_ultima_factura` | kWh | energy | kWh del medidor según la última factura registrada. |
+| 21 | Dólar oficial (venta) | `sensor.epe_tarifa_dolar_oficial_venta` | ARS | — | Dólar oficial venta (dolarapi.com), para el ahorro en USD. |
+| 22 | Inversión total | `sensor.epe_tarifa_inversion_total` | USD | monetary | Inversión total del ledger de compras, en USD. |
+| 23 | Inversión total (ARS) | `sensor.epe_tarifa_inversion_total_ars` | ARS | monetary | Inversión total del ledger de compras, en ARS. |
+| 24 | Ahorro acumulado | `sensor.epe_tarifa_ahorro_acumulado` | USD | monetary | Ahorro acumulado por el sistema solar, en USD. |
+| 25 | Amortización recuperada | `sensor.epe_tarifa_amortizacion_recuperada` | % | — | Porcentaje de la inversión ya recuperado con el ahorro. |
+| 26 | Meses para amortizar | `sensor.epe_tarifa_meses_para_amortizar` | meses | — | Meses restantes para amortizar la inversión. |
+| 27 | Compras registradas | `sensor.epe_tarifa_compras_registradas` | unidades | — | Cantidad de compras registradas en el ledger. |
+| 28 | Datos | `sensor.epe_tarifa_datos` | — | — | Diagnóstico: períodos, facturas, ledger y ahorros (atributos). |
+| 29 | Trifásica por día | `number.epe_tarifa_trifasica_por_dia` | kWh | — | Estimación diaria trifásica editable (number de configuración). |
+
+El análisis de `state_class` y de las series de estadísticas de largo plazo de estos sensores está en **[docs/estadisticas.md](docs/estadisticas.md)** (propuesta abierta, sin cambios aplicados).
+
+## Servicios (10)
 
 | Servicio | Qué hace |
 |---|---|
-| `epe_tarifa.update_tariff` | Actualiza el cuadro tarifario vigente (cuota, P1/P2/P3, CAP bandas, impuestos %, ley 12692). |
-| `epe_tarifa.set_period` | Define el período de facturación (inicio/fin, días, kWh del medidor). |
-| `epe_tarifa.register_bill` | Registra la factura real emitida: recalcula trifásica, desvío y ahorro en USD. |
-| `epe_tarifa.add_purchase` | Agrega una compra al ledger de inversión (fecha, producto, ARS, USD). |
-| `epe_tarifa.update_dolar_now` | Refresca el dólar oficial. |
-| `epe_tarifa.import_cut_month` | Parsea un PDF del Cuadro Tarifario local (`/config/www/epe/*.pdf`). Best-effort. |
-| `epe_tarifa.simulate_bill` | Simula una factura con la tarifa vigente (solo `kwh`) y devuelve el desglose (`basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended`, `bloque`). No guarda nada. |
+| `epe_tarifa.update_tariff` — Actualizar tarifa | Actualiza el cuadro tarifario vigente (cuota, bloques, impuestos, CAP). |
+| `epe_tarifa.set_period` — Definir período de facturación | Fija la ventana del bimestre (fechas, días y kWh del medidor). |
+| `epe_tarifa.register_bill` — Registrar factura real | Carga la factura emitida por EPE y recalcula trifásica, desvío y ahorro USD. |
+| `epe_tarifa.add_purchase` — Registrar compra | Agrega un gasto de inversión al ledger (paneles, inversor, baterías...). |
+| `epe_tarifa.add_saved_period` — Registrar período de ahorro | Carga un período histórico de ahorro (kWh y USD) — para seedear desde CSV o facturas previas. |
+| `epe_tarifa.remove_purchase` — Eliminar compra | Quita una compra del ledger por índice (0-based). |
+| `epe_tarifa.update_dolar_now` — Actualizar dólar ahora | Fuerza un refresco del dólar oficial venta. |
+| `epe_tarifa.import_history_csv` — Importar histórico CSV | Importa facturas históricas (CSV ';') y siembra el ahorro acumulado para amortización. |
+| `epe_tarifa.import_cut_month` — Importar Cuadro Tarifario | Parsea un PDF del CUT (local) y actualiza la tarifa vigente. |
+| `epe_tarifa.simulate_bill` — Simular factura | Calcula el desglose de una factura con la tarifa vigente, sin guardar nada. |
 
-## Sensores principales
+### Ejemplos (un YAML por servicio)
 
-- `sensor.epe_costo_epe_dia`, `sensor.epe_costo_ahorro_dia`, `sensor.epe_costo_consumo_dia`
-- `sensor.epe_blended` (precio medio ARS/kWh), `sensor.epe_marginal_puro`, `sensor.epe_marginal_fiscal`
-- `sensor.epe_total_proyectado_periodo`, `sensor.epe_total_factura_periodo`, `sensor.epe_desvio_pct`
-- `sensor.epe_kwh_red_periodo`, `sensor.epe_kwh_trifasica_periodo`, `sensor.epe_kwh_trifasica_dia`
-- `sensor.epe_dolar_oficial`, `sensor.epe_inversion_total_usd`, `sensor.epe_ahorro_acumulado_usd`, `sensor.epe_amortizacion_pct`, `sensor.epe_meses_restantes`
+`epe_tarifa.update_tariff` — actualiza la tarifa vigente (los campos son opcionales; los que falten quedan como estaban):
+
+```yaml
+service: epe_tarifa.update_tariff
+data:
+  month: "2026-09"
+  cuota_servicio: 3560.17
+  p1: 231.7594
+  p2: 259.4194
+  p3: 354.1072
+  ley12692: 230.81
+  pct_6604: 1.5
+  pct_7797: 6.0
+  pct_iva: 21.0
+```
+
+`epe_tarifa.set_period` — define la ventana del bimestre:
+
+```yaml
+service: epe_tarifa.set_period
+data:
+  start: "2026-06-22"
+  end: "2026-08-21"
+  dias: 60
+  kwh_meter: 359
+  trifasica_dia: 0
+```
+
+`epe_tarifa.register_bill` — registra la factura real (`start`, `end` y `total_ars` son obligatorios):
+
+```yaml
+service: epe_tarifa.register_bill
+data:
+  start: "2026-06-22"
+  end: "2026-08-21"
+  kwh_meter: 359
+  total_ars: 151494.88
+```
+
+`epe_tarifa.add_purchase` — agrega una compra al ledger (`usd` y `ars` son obligatorios):
+
+```yaml
+service: epe_tarifa.add_purchase
+data:
+  fecha: "2024-10-21"
+  producto: "Inversor Growatt 6kW"
+  usd: 952.02
+  ars: 1154248.09
+```
+
+`epe_tarifa.add_saved_period` — siembra un período de ahorro (`ahorro_kwh` y `ahorro_usd` son obligatorios):
+
+```yaml
+service: epe_tarifa.add_saved_period
+data:
+  start: "2024-10-25"
+  end: "2024-12-20"
+  ahorro_kwh: 1200
+  ahorro_usd: 90
+  nota: "Bimestre 1/25"
+```
+
+`epe_tarifa.remove_purchase` — elimina la compra por índice (0-based):
+
+```yaml
+service: epe_tarifa.remove_purchase
+data:
+  index: 0
+```
+
+`epe_tarifa.update_dolar_now` — refresca el dólar oficial ahora (sin campos):
+
+```yaml
+service: epe_tarifa.update_dolar_now
+```
+
+`epe_tarifa.import_history_csv` — importa facturas históricas (ruta relativa a `/config`):
+
+```yaml
+service: epe_tarifa.import_history_csv
+data:
+  path: "www/epe/epe_historico.csv"
+```
+
+`epe_tarifa.import_cut_month` — parsea un PDF del CUT (`path` es obligatorio):
+
+```yaml
+service: epe_tarifa.import_cut_month
+data:
+  path: "/config/www/epe/CUT_2026_09.pdf"
+  month: "2026-09"
+```
+
+`epe_tarifa.simulate_bill` — devuelve el desglose de una factura sin guardar nada (`kwh` es obligatorio; respuesta con `basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended`, `bloque`):
+
+```yaml
+service: epe_tarifa.simulate_bill
+data:
+  kwh: 420
+```
 
 ## Sensores fuente configurables
 
@@ -49,13 +190,20 @@ Para cambiarlos: **Ajustes → Dispositivos y entidades → EPE Tarifa → Confi
 los sensores en el selector (solo sensores con `device_class: energy`) y guardá; la entrada
 se recarga sola y todos los cálculos pasan a usar los nuevos sensores.
 
-Para estimar una factura sin registrar nada, usá el servicio `epe_tarifa.simulate_bill`
-con los kWh del bimestre (ver tabla de Servicios).
+## Energy Dashboard
 
-## Dependencias
+Resumen honesto de lo que dice [docs/estadisticas.md](docs/estadisticas.md):
 
-- `pdfminer.six` (solo necesaria para `import_cut_month`; se instala automáticamente).
-- Requiere `recorder` y los sensores de contadores diarios de EPE/Home (`sensor.epe_consumo_diario_total`, `sensor.home_consumo_diario_total`) — ver esquema típico con inversor híbrido Sim6000ES.
+- **Esta integración hoy no expone un contador `total_increasing` propio.** Sus sensores de energía usan `state_class: total` y se reinician con cada período/factura, y los `costo_*_dia` se reinician cada día: sus series de largo plazo no sirven como contador acumulado del Energy Dashboard.
+- **Si querés sumar el consumo de red en el Energy Dashboard**, el camino es usar un contador `total_increasing` en kWh: el candidato natural es el sensor fuente `sensor.epe_consumo_diario_total`, **si su integración de origen lo publica como `total_increasing`** (verificá su `state_class` ahí; Home Assistant sabe reiniciar contadores `total_increasing` diarios). No hace falta — ni conviene — crear un sensor duplicado en esta integración.
+- **Los `state_class` de esta integración están abiertos a decisión**: la propuesta completa (qué sensor cambiaría, con qué opción y por qué los `costo_*_dia`/proyecciones no son acumulativos) vive en [docs/estadisticas.md](docs/estadisticas.md) y se discute en el issue [#17](https://github.com/pchdomotichome/epe_tarifa/issues/17). No se cambió ningún `state_class` todavía.
+
+## Requisitos
+
+- **Home Assistant ≥ 2025.5** (ver `hacs.json`).
+- **`recorder`** activo: el consumo bimestral se calcula desde las estadísticas de largo plazo de los dos sensores fuente, con respaldo en el historial de estados (ver Troubleshooting).
+- Los dos sensores fuente de consumo (por defecto `sensor.epe_consumo_diario_total` y `sensor.home_consumo_diario_total`; configurables, ver arriba).
+- `pdfminer.six` (solo para `import_cut_month`; se instala automáticamente).
 
 ## Troubleshooting
 
@@ -69,6 +217,8 @@ La integración no adivina entidades: lee dos entity_id fijos (constantes `SENSO
 | `SENSOR_HOME` | `sensor.home_consumo_diario_total` (consumo del hogar) |
 
 Si tus entidades se llaman distinto (por ejemplo tras reinstalar el inversor o recrear las entidades), renombrálas en **Ajustes → Dispositivos y entidades** para que coincidan exactamente con la tabla. Mientras no coincidan, los sensores de EPE Tarifa quedan en 0 y todos los cálculos diarios se anulan.
+
+También podés apuntar a otros sensores sin renombrar nada: **Ajustes → Dispositivos y entidades → EPE Tarifa → Configurar** (ver «Sensores fuente configurables»).
 
 ### Estadísticas de largo plazo y `purge_keep_days`
 
@@ -88,6 +238,13 @@ recorder:
 ```
 
 `purge_keep_days` solo afecta al historial de estados; las estadísticas de largo plazo no se purgan nunca. Verificá en las estadísticas que las series de `sensor.epe_consumo_diario_total` y `sensor.home_consumo_diario_total` tengan datos cubriendo el período completo del bimestre.
+
+## Estado del proyecto
+
+- **Abierto**: [#17 — `state_class` para estimaciones](https://github.com/pchdomotichome/epe_tarifa/issues/17). La propuesta de tratamiento de las28 series está escrita en [docs/estadisticas.md](docs/estadisticas.md) pero **sin implementar**: ningún `state_class` se cambió.
+- **Pendiente**: refactor de `custom_components/epe_tarifa/__init__.py` (1200+ líneas) — próxima fase; hasta ahora sólo se le aplicó lint.
+- **Pendiente de ejercicio en runtime**: `diagnostics.py` (descarga de diagnóstico) se agregó en v0.1.39 pero todavía no se probó contra una instalación en vivo.
+- Instalación de ejemplo de tarjetas: [examples/estado-periodo.yaml](examples/estado-periodo.yaml).
 
 ## Licencia
 

@@ -1,0 +1,124 @@
+# Changelog
+
+Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); las versiones siguen el `manifest.json` y cada entrada indica el rango de commits que la compone (verificado con `git log <rango>`).
+
+## [0.1.40] - 2026-12-06 — Fase 5: harness de tests real
+
+**Rango (contenido, rama):** `0cfb9c1..80f7cbb` · **Release:** `854dd11` (el release vive en `main`, reconstruido como commit único con el árbol completo de la rama + bump).
+
+### Agregado
+
+- `pytest-homeassistant==2026.12.*` en `requirements_test.txt`: la pareja de `homeassistant==2026.12.*` (el paquete `pytest-homeassistant-custom-component` no tiene release para 2026.12 y su README lo declara roto; sucesor documentado en HA core).
+- Config de pytest exigida por ese paquete en `pyproject.toml` (`asyncio_mode = auto`, `asyncio_default_fixture_loop_scope`, `addopts = -p no:respx`).
+- Tests con el fixture `hass` real: config_flow (crear entrada, abort `already_configured`, OptionsFlow), `simulate_bill` como servicio con `return_response` sin escrituras en los stores, number (`native_value` desde `period.trifasica_dia` y llamada a `set_period`) y `_sum_period` (estadísticas preferidas sobre historial + fallback al historial completo de 66 días cuando no hay estadísticas).
+- `native_unit_of_measurement = "kWh"` en el number `trifasica_dia` (`318ef2a`).
+- `tests/conftest.py`: anotaciones `::error` (fallos de collect/setup/call) y `::notice` (conteo de tests) para poder diagnosticar CI sin leer logs crudos.
+
+### Cambiado
+
+- Eliminado el hack `_bare_hass()` de `tests/test_source_sensor_options.py` (MagicMock + `frame.async_setup` + `loop_thread_id`): los tests usan el fixture `hass` del paquete.
+- Ruff desbloqueado en `__init__.py`, `config_flow.py` y `sensor.py`: sacadas las tres exclusiones de `extend-exclude` (quedó sólo `*.md`), `from .const import *` reemplazado por los 34 imports explícitos usados, `ruff check --fix` + `ruff format` (line-length 120), fixes manuales (TRY401) y eliminación de dos `noqa` muertos — sin agregar `noqa` nuevos (`1810789`).
+
+### Documentación
+
+- `docs/estadisticas.md`: propuesta de `state_class` para los 28 sensores, con la advertencia de que `_sum_period` lee las estadísticas de los sensores fuente (cero cambios aplicados) (`a4cf584`).
+
+## [0.1.39] - 2026-12-06 — Fase 4: simulate_bill, number y diagnostics
+
+**Rango:** `aff8a59..89ea25e` (contenido: `8af50b9`, `0cfb9c1`; merge `cc3130b` del PR #24; bump `89ea25e`).
+
+### Agregado
+
+- Servicio `epe_tarifa.simulate_bill` con `return_response`: devuelve `basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended` y `bloque` con la tarifa vigente, sin persistir nada.
+- Number `trifasica_dia` (configuración) para editar a mano la estimación trifásica diaria; escribe vía el servicio `set_period`.
+- `diagnostics.py`: descarga de diagnóstico de la integración (todavía sin ejercitar en runtime).
+
+### Documentación
+
+- README: sección de `simulate_bill` y de sensores fuente configurables (`0cfb9c1`).
+
+## [0.1.38] - 2026-12-06 — Fase 3: sensores fuente configurables
+
+**Rango:** `90e279d..aff8a59` (contenido: `41e69a9`, `63a174d`, `8ccfebe`, `32d5e2e`; merge `5db52d2` del PR #23; bump `aff8a59`).
+
+### Agregado
+
+- Sensores fuente configurables: OptionsFlow con selector de sensores `device_class: energy`, entrada que se recarga sola al guardar y todos los cálculos pasan a usar los nuevos sensores.
+- Menú de reconfiguración completo y errores tipados en los pasos del flow.
+- Tests de los sensores fuente con `hass` (con hacks de `frame` acotados a los tests, eliminados en la Fase 5).
+- `docs/Informe_Fase_3.md`: informe de handoff de la fase.
+
+## [0.1.37] - 2026-12-06 — Fase 1 (cierre) + Fase 2: entidades, i18n y recorder
+
+**Rango:** `5c1456e..90e279d` (merge `e6660fd` del PR #22: «Fase 1 (CI, HACS, releases) + Fase 2 (entidades, i18n, recorder)»; bump `90e279d`).
+
+### Arreglado
+
+- `manifest.json` ordenado como exige hassfest; `iot_class` antes de `issue_tracker` (`47ca348`, `01e6ffd`).
+- Nombres de device y sensores sin el prefijo «EPE» duplicado (`a3267e3`).
+- Atributos `bills`, `ledger` y `savings` fuera del historial del recorder (`31df4f6`).
+- `config_flow` aborta con `already_configured` si ya existe una entrada (`f824100`).
+- CI: `homeassistant` y `ruff` pineados en `requirements_test.txt` (`c68925a`).
+
+### Agregado
+
+- Iconos de marca locales (`custom_components/epe_tarifa/brand/`,256/512) para la validación de HACS (`590a3a6`).
+- Traducciones reales de nombres de entidades (es/en) y strings en inglés que no eran traducciones (`39b9e10`).
+
+### Documentación
+
+- Troubleshooting en el README: entity ids y estadísticas vs `purge_keep_days` (`85daf8a`).
+- `docs/INFORME_MEJORAS.md` movido desde la raíz (`d8513ec`).
+
+## [0.1.36] - 2026-12-06 — Fase 1: CI, HACS y releases
+
+**Rango:** `e44c4c7..5c1456e`.
+
+### Agregado
+
+- `docs/INFORME_MEJORAS.md`: análisis profundo y propuesta de mejoras (visual, features, roadmap) (`07278b2`).
+- Workflow de CI con cuatro jobs: hassfest, HACS, ruff (check + format) y pytest (`44ab63c`).
+- Workflow de release y bump a 0.1.36 (`5c1456e`).
+
+### Arreglado
+
+- `hacs.json` sin claves no soportadas (`domains`, `iot_class`) (`35c292b`).
+
+## [0.1.35] - 2026-12-06
+
+**Rango:** `d55437e..e44c4c7`.
+
+### Cambiado
+
+- Merge de la rama `fix/epe-tarifa-issues`: P2 (coordinador), P5 y fixes de auditoría sobre la base inicial del proyecto (`e44c4c7`).
+
+## [0.1.34] - 2026-12-02
+
+**Rango:** `2e7aead..d55437e`.
+
+### Cambiado
+
+- P2 (#16): `EpeCoordinator` sobre `DataUpdateCoordinator` + entidades `CoordinatorEntity` (`2cc2040`).
+
+### Arreglado
+
+- Bugs verificados y `supports_response` en los servicios (`708210e`, `41a6560`).
+- Fixes de revisión: `len(m.groups())`, `proy_raw` truthy (`45fa48f`).
+
+## [0.1.33] - 2026-10-26
+
+**Rango:** `2e7aead`.
+
+### Agregado
+
+- Roll-forward del bimestre: el nuevo período arranca al vencer el cierre estimado, sin congelar la ventana.
+- Sensores `kwh_promedio_dia_actual`, `kwh_max_dia_banda1` y `kwh_max_dia_banda2`.
+
+[0.1.40]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.39...v0.1.40
+[0.1.39]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.38...v0.1.39
+[0.1.38]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.37...v0.1.38
+[0.1.37]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.36...v0.1.37
+[0.1.36]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.35...v0.1.36
+[0.1.35]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.34...v0.1.35
+[0.1.34]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.33...v0.1.34
+[0.1.33]: https://github.com/pchdomotichome/epe_tarifa/compare/v0.1.32...v0.1.33
