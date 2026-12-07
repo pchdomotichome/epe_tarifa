@@ -66,7 +66,7 @@ async def _setup_entry(hass: HomeAssistant) -> None:
         await hass.async_block_till_done()
 
 
-async def test_publish_bimester_statistics(hass: HomeAssistant, recorder_mock: Recorder) -> None:
+async def test_publish_bimester_statistics(recorder_mock: Recorder, hass: HomeAssistant) -> None:
     """statistics_during_period devuelve ambas series con la suma esperada."""
     publish_bimester_statistics(hass, BILLS)
     await async_wait_recording_done(hass)
@@ -113,7 +113,7 @@ async def test_publish_without_recorder_is_noop(hass: HomeAssistant) -> None:
     publish_bimester_statistics(hass, BILLS)  # no-op silencioso
 
 
-async def test_setup_entry_publishes_stored_bills(hass: HomeAssistant, recorder_mock: Recorder) -> None:
+async def test_setup_entry_publishes_stored_bills(recorder_mock: Recorder, hass: HomeAssistant) -> None:
     """El arranque de la entrada publica el histórico guardado en los stores."""
     store = Store(hass, VERSION_STORAGE, "epe_tarifa.bills")
     await store.async_save({"list": BILLS})
@@ -127,7 +127,7 @@ async def test_setup_entry_publishes_stored_bills(hass: HomeAssistant, recorder_
     assert rows[COSTO_STATISTIC_ID][-1]["sum"] == pytest.approx(402494.88)
 
 
-async def test_register_bill_publishes_statistics(hass: HomeAssistant, recorder_mock: Recorder) -> None:
+async def test_register_bill_publishes_statistics(recorder_mock: Recorder, hass: HomeAssistant) -> None:
     """register_bill publica un punto en ambas series (hook del coordinator)."""
     await _setup_entry(hass)
 
