@@ -35,3 +35,14 @@ def pytest_exception_interact(node: Any, call: Any, report: Any) -> None:
         _annotate(f"{node.nodeid} [{report.when}]", str(excinfo.getrepr(style="short")))
     else:
         _annotate(f"{node.nodeid} [{report.when}]", str(report.longrepr))
+
+
+def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: Any) -> None:
+    """Publish the pass/fail counts: green runs have no other readable signal."""
+    parts = [
+        f"{len(terminalreporter.stats.get(outcome, []))} {outcome}"
+        for outcome in ("passed", "failed", "skipped", "error", "xfailed", "xpassed")
+        if terminalreporter.stats.get(outcome)
+    ]
+    body = ", ".join(parts) or "no tests"
+    print(f"\n::notice::pytest exit={exitstatus}: {body}", flush=True)
