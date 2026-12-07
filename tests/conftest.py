@@ -46,8 +46,13 @@ def pytest_exception_interact(node: Any, call: Any, report: Any) -> None:
             if line and not line.startswith(("INFO:", "DEBUG:", "WARNING:homeassistant.loader"))
         )
     body = "\n".join(captured_lines)
-    body = f"{body}\n--- traceback ---\n{repr_body}" if body else repr_body
-    _annotate(f"{node.nodeid} [{report.when}]", body)
+    prefix = f"{body}\n--- traceback ---\n" if body else ""
+    # El final del repr lleva la excepción real ("E ..."): recortar por el
+    # inicio si no entra entero en el límite de la anotación.
+    budget = _MAX - len(prefix) - 40
+    if budget > 0 and len(repr_body) > budget:
+        repr_body = "...(inicio recortado)...\n" + repr_body[-budget:]
+    _annotate(f"{node.nodeid} [{report.when}]", f"{prefix}{repr_body}")
 
 
 def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: Any) -> None:
