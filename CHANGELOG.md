@@ -4,7 +4,7 @@ Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog
 
 ## [0.1.40] - 2026-12-06 — Fase 5: harness de tests real
 
-**Rango (contenido, rama):** `0cfb9c1..80f7cbb` · **Release:** `854dd11` (el release vive en `main`, reconstruido como commit único con el árbol completo de la rama + bump).
+**Rango (contenido, rama):** `0cfb9c1..80f7cbb` · **Release:** `854dd11` (el release apunta al commit de bump en `main`, que incluye el merge del PR).
 
 ### Agregado
 
