@@ -16,8 +16,10 @@ _MAX = 60000
 
 
 def _annotate(kind: str, text: str) -> None:
-    # Leading newline: pytest's progress characters ("F", ".") share the line.
-    print(f"\n::error::{kind}: {text[:_MAX]}", flush=True)
+    # Workflow commands are single-line: lead with a newline (pytest's progress
+    # characters share the line) and encode the traceback's newlines as %0A.
+    body = text[:_MAX].replace("\r\n", "\n").replace("\r", "").replace("\n", "%0A")
+    print(f"\n::error::{kind}: {body}", flush=True)
 
 
 def pytest_collectreport(report: Any) -> None:

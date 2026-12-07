@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceRegistry
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -32,6 +32,7 @@ async def test_number_reads_period_and_calls_set_period(hass: HomeAssistant) -> 
     assert entity.native_value == 2.5
     assert entity.native_unit_of_measurement == "kWh"
 
-    with patch.object(hass.services, "async_call", new_callable=AsyncMock) as svc:
+    # ServiceRegistry uses __slots__, so the class (not the instance) must be patched.
+    with patch.object(ServiceRegistry, "async_call", new_callable=AsyncMock) as svc:
         await entity.async_set_native_value(1.25)
     svc.assert_awaited_once_with(DOMAIN, "set_period", {"trifasica_dia": 1.25}, blocking=True)
