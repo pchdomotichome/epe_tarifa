@@ -9,10 +9,14 @@ run instead.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-# GitHub caps a single annotation at 65535 chars; keep the head of the failure.
-_MAX = 60000
+# GitHub cuts annotation messages at ~4096 chars: keep the head of the failure.
+_MAX = 3800
+
+# Log record prefixes (logging default "ERROR:" and caplog's "ERROR    ").
+_LEVEL = re.compile(r"^(CRITICAL|ERROR|WARNING|INFO|DEBUG)[:\s]")
 
 
 def _annotate(kind: str, text: str) -> None:
@@ -32,9 +36,32 @@ def pytest_exception_interact(node: Any, call: Any, report: Any) -> None:
         return
     excinfo = getattr(call, "excinfo", None)
     if excinfo is not None:
-        _annotate(f"{node.nodeid} [{report.when}]", str(excinfo.getrepr(style="short")))
+        repr_body = str(excinfo.getrepr(style="short"))
     else:
-        _annotate(f"{node.nodeid} [{report.when}]", str(report.longrepr))
+        repr_body = str(report.longrepr)
+    # Bloques de log ERROR primero: los fallos de setup de HA sólo aparecen
+    # ahí (los cuerpos de log de Actions no se pueden descargar) y el resto del
+    # capturado (SQL de migración, INFO…) se descarta para no comerse el límite.
+    captured_lines: list[str] = []
+    for _title, content in report.sections:
+        in_error_block = False
+        for line in content.splitlines():
+            if not line:
+                continue
+            if match := _LEVEL.match(line):
+                in_error_block = match.group(1) in ("CRITICAL", "ERROR")
+                if not in_error_block:
+                    continue
+            if in_error_block:
+                captured_lines.append(line)
+    body = "\n".join(captured_lines)
+    prefix = f"{body}\n--- traceback ---\n" if body else ""
+    # El final del repr lleva la excepción real ("E ..."): recortar por el
+    # inicio si no entra entero en el límite de la anotación.
+    budget = _MAX - len(prefix) - 40
+    if budget > 0 and len(repr_body) > budget:
+        repr_body = "...(inicio recortado)...\n" + repr_body[-budget:]
+    _annotate(f"{node.nodeid} [{report.when}]", f"{prefix}{repr_body}")
 
 
 def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: Any) -> None:

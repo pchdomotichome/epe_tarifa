@@ -61,6 +61,7 @@ from .const import (
     SENSORS,
     VERSION_STORAGE,
 )
+from .statistics import publish_bimester_statistics
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -347,6 +348,10 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return start.astimezone(dt_util.UTC), end.astimezone(dt_util.UTC)
 
     # ------------------------------------------------------------------ compute
+
+    def publish_bill_statistics(self) -> None:
+        """Publica las series por bimestre facturado (Fase 7, sin tocar entidades)."""
+        publish_bimester_statistics(self.hass, self.bills._data.get("list", []))
 
     async def async_recompute(self) -> None:
         # B10: triggers concurrentes no se descartan; re-ejecutar al soltar el lock
@@ -746,6 +751,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
         self.bills._data.setdefault("list", []).append(record)
         await self.bills.async_save(dict(self.bills._data))
+        self.publish_bill_statistics()
         if ahorro_usd is not None:
             self.savings._data.setdefault("list", []).append(
                 {
@@ -837,6 +843,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.savings._data["list"] = savings
         await self.bills.async_save(dict(self.bills._data))
         await self.savings.async_save(dict(self.savings._data))
+        self.publish_bill_statistics()
         # B4: no dejar `period` stale tras reconstruir bills
         if bills:
             last = bills[-1]
@@ -1082,6 +1089,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_load()
     hass.data[DOMAIN] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Fase 7: publicar una vez las series por bimestre facturado (no-op sin recorder).
+    coordinator.publish_bill_statistics()
 
     async def _options_updated(hass_: HomeAssistant, entry_: ConfigEntry) -> None:
         """Reload the entry when the options (source sensors) change."""

@@ -122,3 +122,17 @@ revalidar `_sum_period` antes de actualizar.
   la Fase 5**; este documento es la base para discutir los cambios en la fase
   de estadísticas (que sí los implementaría, incluido `last_reset` para el
   contador bimestral y la restricción `monetary → total`).
+
+## Implementado en 0.1.42
+
+La vía de las **estadísticas externas del recorder** quedó implementada — sin tocar un solo `state_class`:
+
+| `statistic_id` | Unidad | Punto | `sum` |
+|---|---|---|---|
+| `epe_tarifa:consumo_bimestre` | kWh | una factura (`kwh_meter`) en su fecha de cierre, a mediodía UTC | kWh acumulados del histórico de facturas |
+| `epe_tarifa:costo_bimestre` | ARS | una factura (`total_ars`) en su fecha de cierre, a mediodía UTC | ARS acumulados del histórico de facturas |
+
+- **Una serie por factura registrada** (`register_bill`, `import_history_csv` o el histórico ya guardado en los stores). La publicación reimporta el histórico completo en cada arranque: es un upsert por `start`, idempotente, y no inventa puntos diarios.
+- **Por qué esta vía no rompe nada**: `async_add_external_statistics` escribe directamente en las tablas de estadísticas del recorder con `source = epe_tarifa`. No es una serie de entidad, así que **no depende del `state_class` de ningún sensor** ni de que los sensores fuente generen estadísticas propias. Los 28 sensores quedan intactos — mismos `state_class`, `unique_id` e `entity_id` — y `_sum_period` sigue leyendo exactamente lo mismo que antes: esta serie es una salida adicional, no un reemplazo del cálculo.
+- **Lo que sigue en [#17](https://github.com/pchdomotichome/epe_tarifa/issues/17)**: la vía de entidades — `total_increasing` de consumo de red, `last_reset` para el contador bimestral y la restricción `monetary → total` — no se implementó; el sensor `total_increasing` para el Energy Dashboard sigue sin existir.
+- **Código**: `custom_components/epe_tarifa/statistics.py` (guard: sin `recorder` configurado es un no-op). **Hooks**: arranque de la entrada, `register_bill` e `import_history_csv`. **Test con recorder real**: `tests/test_statistics.py` (lee las series con `statistics_during_period` y verifica la metadata con `get_metadata`).
