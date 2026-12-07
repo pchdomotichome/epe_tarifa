@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-# GitHub caps a single annotation at 65535 chars; keep the head of the failure.
-_MAX = 60000
+# GitHub cuts annotation messages at ~4096 chars: keep the head of the failure.
+_MAX = 3800
 
 
 def _annotate(kind: str, text: str) -> None:
@@ -32,14 +32,21 @@ def pytest_exception_interact(node: Any, call: Any, report: Any) -> None:
         return
     excinfo = getattr(call, "excinfo", None)
     if excinfo is not None:
-        body = str(excinfo.getrepr(style="short"))
+        repr_body = str(excinfo.getrepr(style="short"))
     else:
-        body = str(report.longrepr)
-    # Adjuntar lo capturado (stdout + logs de HA): los fallos de setup sólo
-    # aparecen ahí y los cuerpos de log de Actions no se pueden descargar.
-    captured = "\n".join(content for _title, content in report.sections if content)
-    if captured:
-        body = f"{body}\n--- captured ---\n{captured}"
+        repr_body = str(report.longrepr)
+    # El log capturado va PRIMERO (con ruido INFO/DEBUG/ loader fuera): los
+    # fallos de setup de HA sólo aparecen ahí y los cuerpos de log de Actions
+    # no se pueden descargar desde este entorno.
+    captured_lines: list[str] = []
+    for _title, content in report.sections:
+        captured_lines.extend(
+            line
+            for line in content.splitlines()
+            if line and not line.startswith(("INFO:", "DEBUG:", "WARNING:homeassistant.loader"))
+        )
+    body = "\n".join(captured_lines)
+    body = f"{body}\n--- traceback ---\n{repr_body}" if body else repr_body
     _annotate(f"{node.nodeid} [{report.when}]", body)
 
 
