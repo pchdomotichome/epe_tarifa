@@ -75,11 +75,11 @@ async def test_publish_bimester_statistics(recorder_mock: Recorder, hass: HomeAs
     consumo = rows[CONSUMO_STATISTIC_ID]
     costo = rows[COSTO_STATISTIC_ID]
 
-    # Un punto por factura, en el cierre a mediodía UTC.
-    assert [r["start"] for r in consumo] == CLOSES
+    # Un punto por factura, en el cierre a mediodía UTC (start viene como epoch).
+    assert [r["start"] for r in consumo] == [c.timestamp() for c in CLOSES]
     assert [r["state"] for r in consumo] == [300.0, 320.5, 359.0]
     assert consumo[-1]["sum"] == pytest.approx(979.5)  # 300 + 320.5 + 359
-    assert [r["start"] for r in costo] == CLOSES
+    assert [r["start"] for r in costo] == [c.timestamp() for c in CLOSES]
     assert [r["state"] for r in costo] == [120000.0, 131000.0, 151494.88]
     assert costo[-1]["sum"] == pytest.approx(402494.88)
 
@@ -122,7 +122,7 @@ async def test_setup_entry_publishes_stored_bills(recorder_mock: Recorder, hass:
     await async_wait_recording_done(hass)
 
     rows = await _read_rows(hass, {CONSUMO_STATISTIC_ID, COSTO_STATISTIC_ID})
-    assert [r["start"] for r in rows[CONSUMO_STATISTIC_ID]] == CLOSES
+    assert [r["start"] for r in rows[CONSUMO_STATISTIC_ID]] == [c.timestamp() for c in CLOSES]
     assert rows[CONSUMO_STATISTIC_ID][-1]["sum"] == pytest.approx(979.5)
     assert rows[COSTO_STATISTIC_ID][-1]["sum"] == pytest.approx(402494.88)
 
@@ -143,7 +143,7 @@ async def test_register_bill_publishes_statistics(recorder_mock: Recorder, hass:
     consumo = rows[CONSUMO_STATISTIC_ID]
     costo = rows[COSTO_STATISTIC_ID]
     assert len(consumo) == 1
-    assert consumo[0]["start"] == CLOSES[2]
+    assert consumo[0]["start"] == CLOSES[2].timestamp()
     assert consumo[0]["state"] == 359.0
     assert consumo[0]["sum"] == pytest.approx(359.0)
     assert len(costo) == 1
