@@ -1,0 +1,15 @@
+# Tarjeta de markdown: estado del bimestre en curso.
+# Uso: Dashboard → ⋯ → Editar tarjeta → JSON (pegar este contenido).
+# Requiere la integración EPE Tarifa (usa únicamente sensor.epe_tarifa_datos).
+type: markdown
+title: Período EPE
+content: |
+  {% set ini = state_attr('sensor.epe_tarifa_datos', 'periodo_actual_inicio') %}
+  {% set fin = state_attr('sensor.epe_tarifa_datos', 'periodo_actual_cierre') %}
+  {% set dias = state_attr('sensor.epe_tarifa_datos', 'dias_restantes_periodo') %}
+  {% set pend = state_attr('sensor.epe_tarifa_datos', 'factura_pendiente') %}
+  **Período:** {{ ini if ini else '—' }} → {{ fin if fin else '—' }}
+  **Días restantes:** {{ dias if dias is not none else '—' }}
+  {% if pend %}
+  ⚠️ **Factura pendiente de registrar** — hay un cierre estimado sin factura cargada.
+  {% endif %}
