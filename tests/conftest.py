@@ -25,6 +25,11 @@ def pytest_collectreport(report: Any) -> None:
         _annotate(f"collect {report.nodeid}", str(report.longrepr))
 
 
-def pytest_runtest_logreport(report: Any) -> None:
-    if report.outcome == "failed":
-        _annotate(f"{report.nodeid} [{report.when}]", str(report.longrepr))
+def pytest_exception_interact(node: Any, call: Any, report: Any) -> None:
+    if report.outcome != "failed":
+        return
+    excinfo = getattr(call, "excinfo", None)
+    if excinfo is not None:
+        _annotate(f"{node.nodeid} [{report.when}]", str(excinfo.getrepr(style="short")))
+    else:
+        _annotate(f"{node.nodeid} [{report.when}]", str(report.longrepr))
