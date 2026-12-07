@@ -9,10 +9,14 @@ run instead.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 # GitHub cuts annotation messages at ~4096 chars: keep the head of the failure.
 _MAX = 3800
+
+# Log record prefixes (logging default "ERROR:" and caplog's "ERROR    ").
+_LEVEL = re.compile(r"^(CRITICAL|ERROR|WARNING|INFO|DEBUG)[:\s]")
 
 
 def _annotate(kind: str, text: str) -> None:
@@ -35,16 +39,21 @@ def pytest_exception_interact(node: Any, call: Any, report: Any) -> None:
         repr_body = str(excinfo.getrepr(style="short"))
     else:
         repr_body = str(report.longrepr)
-    # El log capturado va PRIMERO (con ruido INFO/DEBUG/ loader fuera): los
-    # fallos de setup de HA sólo aparecen ahí y los cuerpos de log de Actions
-    # no se pueden descargar desde este entorno.
+    # Bloques de log ERROR primero: los fallos de setup de HA sólo aparecen
+    # ahí (los cuerpos de log de Actions no se pueden descargar) y el resto del
+    # capturado (SQL de migración, INFO…) se descarta para no comerse el límite.
     captured_lines: list[str] = []
     for _title, content in report.sections:
-        captured_lines.extend(
-            line
-            for line in content.splitlines()
-            if line and not line.startswith(("INFO:", "DEBUG:", "WARNING:homeassistant.loader"))
-        )
+        in_error_block = False
+        for line in content.splitlines():
+            if not line:
+                continue
+            if match := _LEVEL.match(line):
+                in_error_block = match.group(1) in ("CRITICAL", "ERROR")
+                if not in_error_block:
+                    continue
+            if in_error_block:
+                captured_lines.append(line)
     body = "\n".join(captured_lines)
     prefix = f"{body}\n--- traceback ---\n" if body else ""
     # El final del repr lleva la excepción real ("E ..."): recortar por el
