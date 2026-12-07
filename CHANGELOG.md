@@ -4,13 +4,14 @@ Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog
 
 ## [0.1.42] - 2026-12-06 — Fase 7: estadísticas nativas del bimestre
 
-**Rango (contenido):** `bdeb095..97bfff4` (+ documentación de esta entrada).
+**Rango (contenido):** `bdeb095..e75d389` (+ documentación de esta entrada).
 
 ### Agregado
 
 - `custom_components/epe_tarifa/statistics.py`: publicación de dos series **externas** del recorder con `async_add_external_statistics` — `epe_tarifa:consumo_bimestre` (kWh) y `epe_tarifa:costo_bimestre` (ARS). Un punto por factura registrada, en su fecha de cierre a mediodía UTC, con `sum` acumulado; reimport completo idempotente por `start` en cada arranque (sin puntos diarios inventados) y no-op si `recorder` no está configurado.
 - Hooks de publicación desde el coordinator: arranque de `async_setup_entry`, `register_bill` e `import_history_csv`.
-- `tests/test_statistics.py` con recorder real (`hass` + `async_setup_component("recorder")`): `statistics_during_period` devuelve las dos series con la suma esperada, la reimportación no duplica puntos y `get_metadata` verifica source/unidad/`mean_type`; además cubre los hooks de arranque (store sembrado) y de `register_bill`.
+- `tests/test_statistics.py` con recorder real (fixture `recorder_mock` de pytest-homeassistant): `statistics_during_period` devuelve las dos series con la suma esperada, la reimportación no duplica puntos y `get_metadata` verifica source/unidad/`mean_type`; además cubre los hooks de arranque (store sembrado) y de `register_bill`.
+- `tests/conftest.py`: las anotaciones de fallo adjuntan los bloques de log ERROR de HA (con cola recortada dentro del límite de 4096 chars de GitHub), ya que los cuerpos de log de Actions no se pueden descargar.
 
 ### Documentación
 
