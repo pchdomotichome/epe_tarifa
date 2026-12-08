@@ -2,6 +2,28 @@
 
 Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); las versiones siguen el `manifest.json` y cada entrada indica el rango de commits que la compone (verificado con `git log <rango>`).
 
+## [0.1.44] - 2026-12-06 — Fase 8a: lectura del Cuadro Tarifario Único
+
+**Rango (contenido):** ver el PR de la fase (sin tocar `manifest.json`: el bump lo hace el mantenedor).
+
+### Agregado
+
+- `custom_components/epe_tarifa/cut.py`: parser del CUT de la EPE (Python puro, `pdfminer.six` importado dentro de la función y **sin excepciones**: campo ilegible → `None` + motivo en `errors`). Devuelve `{month, vigencia, block_limits, rows, cap_bands, taxes, errors}`; cada fila trae `cuota`, `blocks` (`hasta_kwh` acumulado mensual, `precio`), `zona`, `subsidio`, `grupo` y los dos `tramos` de las filas con subsidio ("hasta 350 kWh/mes" y "mayor a 350"). También `parse_tarifa_codigo("1AG0 CS")` → fila + tramo + segmento y `cut_summary()`.
+- Servicio `epe_tarifa.import_cut_from_url` (`file_hash`, `api_key` y `month` opcionales): descarga el PDF de `institucional-api/download/{fileHash}` con la `x-api-key` del sitio, lo parsea en el executor y lo guarda en el store nuevo `.storage/epe_tarifa.cut`. Responde (`return_response`) con mes, cantidad de filas, códigos, bandas de CAP e impuestos. Valida el `file_hash` y que la respuesta sea un PDF; errores de descarga → `HomeAssistantError` + Repairs (`cut_download_failed`, `cut_parse_empty`).
+- Diagnóstico: `sensor.epe_tarifa_datos` expone `cut_month`, `cut_rows`, `cut_codigos`, `cut_cap_bands`, `cut_imported` y `cut_file_hash`; la descarga de diagnóstico incluye el mismo resumen.
+- Tests: `tests/test_cut.py` (16 casos del parser, sin Home Assistant) y `tests/test_cut_service.py` (4 casos del servicio con `aioclient_mock`), sobre un **CUT sintético** de 5 páginas generado en memoria en `tests/conftest.py` — misma forma que el real, números inventados.
+- `pdfminer.six` en `requirements_test.txt` (ya era requisito del `manifest.json`) para que el camino PDF→texto se ejercite en CI.
+- Documentación: [docs/cut.md](docs/cut.md) (contrato del parser, convenciones mensual/bimestral y lo que falta) y sección "Cuadro Tarifario Único (CUT)" en el README.
+
+### Cambiado
+
+- `async_unload_entry` ahora también da de baja `import_cut_from_url` y `simulate_bill` (este último quedaba registrado tras descargar la entrada).
+
+### Sin cambios (a propósito)
+
+- **Ningún cálculo**: `fancy_total()`, `_block_total()` y `_band_value()` quedan igual, con la tabla de 3 bloques y el CAP de la tarifa vigente.
+- Ninguna entidad tocada: cero cambios de `state_class`, `unique_id` o `entity_id`; `manifest.json` y los workflows, sin tocar.
+
 ## [0.1.42] - 2026-12-06 — Fase 7: estadísticas nativas del bimestre
 
 **Rango (contenido):** `bdeb095..e75d389` (+ documentación de esta entrada).

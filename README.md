@@ -66,7 +66,7 @@ Integración personalizada para Home Assistant que controla el **costo de la ene
 
 El análisis de `state_class` y de las series de estadísticas de largo plazo de estos sensores está en **[docs/estadisticas.md](docs/estadisticas.md)** (propuesta abierta: ningún `state_class` se cambió; las series por bimestre ya se publican por otra vía, ver Energy Dashboard).
 
-## Servicios (10)
+## Servicios (11)
 
 | Servicio | Qué hace |
 |---|---|
@@ -79,6 +79,7 @@ El análisis de `state_class` y de las series de estadísticas de largo plazo de
 | `epe_tarifa.update_dolar_now` — Actualizar dólar ahora | Fuerza un refresco del dólar oficial venta. |
 | `epe_tarifa.import_history_csv` — Importar histórico CSV | Importa facturas históricas (CSV ';') y siembra el ahorro acumulado para amortización. |
 | `epe_tarifa.import_cut_month` — Importar Cuadro Tarifario | Parsea un PDF del CUT (local) y actualiza la tarifa vigente. |
+| `epe_tarifa.import_cut_from_url` — Importar CUT desde la web de la EPE | Descarga el PDF del CUT por su `fileHash`, lo parsea y lo guarda aparte (no toca la tarifa vigente). |
 | `epe_tarifa.simulate_bill` — Simular factura | Calcula el desglose de una factura con la tarifa vigente, sin guardar nada. |
 
 ### Ejemplos (un YAML por servicio)
@@ -176,6 +177,14 @@ data:
   month: "2026-09"
 ```
 
+`epe_tarifa.import_cut_from_url` — descarga y parsea el CUT publicado por la EPE (`file_hash` es obligatorio; `api_key` y `month` son opcionales). Devuelve un resumen (mes, filas, códigos, bandas de CAP, impuestos) y **no modifica la tarifa vigente**:
+
+```yaml
+service: epe_tarifa.import_cut_from_url
+data:
+  file_hash: "0e1f2a3b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
+```
+
 `epe_tarifa.simulate_bill` — devuelve el desglose de una factura sin guardar nada (`kwh` es obligatorio; respuesta con `basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended`, `bloque`):
 
 ```yaml
@@ -216,6 +225,29 @@ Además de los sensores, la integración publica dos **estadísticas externas** 
 - **Energy Dashboard → Dispositivos individuales**: `epe_tarifa:consumo_bimestre` es una serie `sum` de fuente externa y puede agregarse como consumo de un dispositivo individual.
 
 **Qué NO hace todavía** (sigue en el issue [#17](https://github.com/pchdomotichome/epe_tarifa/issues/17)): no crea ningún sensor `total_increasing` de consumo de red y no cambia `state_class`, `unique_id` ni `entity_id` de ninguna entidad existente — las series publicadas conviven con los sensores actuales sin tocarlos.
+
+## Cuadro Tarifario Único (CUT)
+
+Desde 0.1.44 la integración sabe **leer el PDF del CUT** que publica la EPE y
+guardarlo estructurado (filas por código, bloques, zonas, bandas de CAP e
+impuestos) en su propio store `.storage/epe_tarifa.cut`:
+
+```yaml
+service: epe_tarifa.import_cut_from_url
+data:
+  file_hash: "<fileHash que publica la página de la EPE>"
+```
+
+Después de importar, `sensor.epe_tarifa_datos` muestra `cut_month`, `cut_rows`,
+`cut_codigos`, `cut_cap_bands`, `cut_imported` y `cut_file_hash`.
+
+**Esta etapa es sólo lectura**: el cálculo de la factura sigue usando la tarifa
+vigente (3 bloques 150/150/excedente y el CAP cargado con `update_tariff`). El
+uso de las filas del CUT en el cálculo (elección de fila por `tarifa_codigo`,
+4 bloques bimestrales, bonificación del Decreto 943/2025 sólo sobre el bloque
+base y prorrateo por días entre dos cuadros) es la etapa siguiente. El detalle
+del parser, del formato devuelto y de lo que falta está en
+**[docs/cut.md](docs/cut.md)**.
 
 ## Requisitos
 
@@ -261,7 +293,8 @@ recorder:
 ## Estado del proyecto
 
 - **Abierto**: [#17 — `state_class` para estimaciones](https://github.com/pchdomotichome/epe_tarifa/issues/17). La propuesta de tratamiento de las28 series está escrita en [docs/estadisticas.md](docs/estadisticas.md) y **ningún `state_class` se cambió**; en 0.1.42 se implementó la vía independiente de estadísticas externas por bimestre (ver Energy Dashboard).
-- **Pendiente**: refactor de `custom_components/epe_tarifa/__init__.py` (1200+ líneas) — próxima fase; hasta ahora sólo se le aplicó lint.
+- **En curso**: modelo real de tarifa (fila del CUT + subsidio por bloque). 0.1.44 cierra la etapa de **lectura** del CUT ([docs/cut.md](docs/cut.md)); el cálculo con esas filas queda para la etapa siguiente.
+- **Pendiente**: refactor de `custom_components/epe_tarifa/__init__.py` (1200+ líneas); hasta ahora sólo se le aplicó lint.
 - **Pendiente de ejercicio en runtime**: `diagnostics.py` (descarga de diagnóstico) se agregó en v0.1.39 pero todavía no se probó contra una instalación en vivo.
 - Instalación de ejemplo de tarjetas: [examples/estado-periodo.yaml](examples/estado-periodo.yaml).
 
