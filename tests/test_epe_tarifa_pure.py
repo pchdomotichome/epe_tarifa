@@ -6,14 +6,9 @@ import pytest
 
 pytest.importorskip("homeassistant")
 
-from custom_components.epe_tarifa import (
-    EpeCoordinator,
-    _band_value,
-    _block_total,
-    fancy_total,
-    simulate_bill,
-)
-from custom_components.epe_tarifa.const import BLOCKS, DEFAULT_TARIFF
+from custom_components.epe_tarifa import EpeCoordinator, fancy_total, simulate_bill
+from custom_components.epe_tarifa.billing import band_value, tramos_from_tariff
+from custom_components.epe_tarifa.const import DEFAULT_TARIFF
 
 TARIFF = {
     "cuota_servicio": 100.0,
@@ -29,20 +24,23 @@ TARIFF = {
 
 
 def test_block_total():
-    # EPE blocks are BLOCKS/BLOCKS/excedente (const.BLOCKS = 150), not 100/100.
-    assert _block_total(100, TARIFF) == 100.0
-    assert _block_total(200, TARIFF) == BLOCKS * 1 + (200 - BLOCKS) * 2
-    assert _block_total(400, TARIFF) == BLOCKS * 1 + BLOCKS * 2 + (400 - 2 * BLOCKS) * 3
+    # Fase 8b: los bloques son los del CUT (75/150/300 kWh/mes) prorrateados por
+    # los días del período, así que un bimestre da 150/300/600.
+    bimestre = tramos_from_tariff(TARIFF, 2.0)
+    cuota = 100.0 * 2
+    assert fancy_total(100, bimestre)["basico"] == cuota + 100 * 1.0
+    assert fancy_total(200, bimestre)["basico"] == cuota + 150 * 1.0 + 50 * 2.0
+    assert fancy_total(400, bimestre)["basico"] == cuota + 150 * 1.0 + 150 * 2.0 + 100 * 3.0
 
 
 def test_band_value_no_gap_with_float_kwh():  # B8
     bands = [{"desde": 0, "hasta": 120, "valor": 1.0}, {"desde": 121, "hasta": 240, "valor": 2.0}]
-    assert _band_value(120.4, bands) == 1.0
-    assert _band_value(240.4, bands) == 2.0
+    assert band_value(120.4, bands) == 1.0
+    assert band_value(240.4, bands) == 2.0
 
 
 def test_fancy_total_recipe():
-    out = fancy_total(0, TARIFF, 1.0)
+    out = fancy_total(0, tramos_from_tariff(TARIFF, 1.0))
     assert out["basico"] == 100.0
     assert out["cap"] == 5.0
     assert out["total"] > out["basico"]
@@ -75,14 +73,15 @@ def test_state_float_safe():  # B9
 
 
 def test_simulate_bill_matches_fancy_total():  # Fase 4
-    kwh, meses = 420.0, 2.0
-    sim = simulate_bill(kwh, DEFAULT_TARIFF, meses)
-    ref = fancy_total(kwh, DEFAULT_TARIFF, meses)
+    kwh = 420.0
+    tramos = tramos_from_tariff(DEFAULT_TARIFF, 2.0)
+    sim = simulate_bill(kwh, tramos)
+    ref = fancy_total(kwh, tramos)
     assert sim["basico"] == ref["basico"]
     assert sim["cap"] == ref["cap"]
-    assert sim["leyes"] == ref["impuestos"]
+    assert sim["leyes"] == ref["leyes"]
     assert sim["iva"] == ref["iva"]
     assert sim["ley12692"] == ref["ley12692"]
     assert sim["total"] == ref["total"]
     assert sim["blended"] == round(ref["total"] / kwh, 2)
-    assert sim["bloque"] == "P3"
+    assert sim["bloque"] == "P3"  # 420 kWh cae en el tercer bloque del bimestre (300–600)

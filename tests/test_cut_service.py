@@ -94,6 +94,9 @@ async def test_import_cut_from_url_stores_cut_without_touching_tariff(
     assert len(guardado["rows"]["1AG"]["tramos"]) == 2
     assert guardado["source"] == URL
     assert guardado["imported"]
+    # Fase 8b: el cuadro queda archivado por mes para el cálculo por tramos.
+    assert sorted(guardado["months"]) == ["2026-10"]
+    assert guardado["months"]["2026-10"]["rows"].keys() == guardado["rows"].keys()
 
     # La tarifa vigente no se tocó (Fase 8a no cambia ningún cálculo).
     assert coordinator.tariff._data == tarifa_antes == dict(DEFAULT_TARIFF)
