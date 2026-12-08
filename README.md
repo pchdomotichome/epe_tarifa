@@ -70,8 +70,8 @@ El análisis de `state_class` y de las series de estadísticas de largo plazo de
 
 | Servicio | Qué hace |
 |---|---|
-| `epe_tarifa.update_tariff` — Actualizar tarifa | Actualiza el cuadro tarifario vigente (cuota, bloques, impuestos, CAP). |
-| `epe_tarifa.set_period` — Definir período de facturación | Fija la ventana del bimestre (fechas, días y kWh del medidor). |
+| `epe_tarifa.update_tariff` — Actualizar tarifa | Actualiza el cuadro tarifario vigente (cuota, bloques, impuestos, CAP) y el suministro (`zona`, `subsidio`, `caracteristica`). |
+| `epe_tarifa.set_period` — Definir período de facturación | Fija la ventana del bimestre (fechas, días, kWh del medidor y los tramos de CUT). |
 | `epe_tarifa.register_bill` — Registrar factura real | Carga la factura emitida por EPE y recalcula trifásica, desvío y ahorro USD. |
 | `epe_tarifa.add_purchase` — Registrar compra | Agrega un gasto de inversión al ledger (paneles, inversor, baterías...). |
 | `epe_tarifa.add_saved_period` — Registrar período de ahorro | Carga un período histórico de ahorro (kWh y USD) — para seedear desde CSV o facturas previas. |
@@ -80,7 +80,7 @@ El análisis de `state_class` y de las series de estadísticas de largo plazo de
 | `epe_tarifa.import_history_csv` — Importar histórico CSV | Importa facturas históricas (CSV ';') y siembra el ahorro acumulado para amortización. |
 | `epe_tarifa.import_cut_month` — Importar Cuadro Tarifario | Parsea un PDF del CUT (local) y actualiza la tarifa vigente. |
 | `epe_tarifa.import_cut_from_url` — Importar CUT desde la web de la EPE | Descarga el PDF del CUT por su `fileHash`, lo parsea y lo guarda aparte (no toca la tarifa vigente). |
-| `epe_tarifa.simulate_bill` — Simular factura | Calcula el desglose de una factura con la tarifa vigente, sin guardar nada. |
+| `epe_tarifa.simulate_bill` — Simular factura | Calcula el desglose de una factura con los tramos de CUT del período, sin guardar nada. |
 
 ### Ejemplos (un YAML por servicio)
 
@@ -98,6 +98,10 @@ data:
   pct_6604: 1.5
   pct_7797: 6.0
   pct_iva: 21.0
+  # Suministro: con qué fila del CUT se calcula (ver "Cálculo de la factura").
+  zona: templadas calidas
+  subsidio: true
+  caracteristica: urbano
 ```
 
 `epe_tarifa.set_period` — define la ventana del bimestre:
@@ -110,6 +114,12 @@ data:
   dias: 60
   kwh_meter: 359
   trifasica_dia: 0
+  # Días de cada cuadro tarifario, tal como los declara la factura. Si se pasan
+  # tramos y no se pasa `dias`, los días del período son su suma.
+  tramos: |-
+    2026-06;9
+    2026-07;31
+    2026-08;20
 ```
 
 `epe_tarifa.register_bill` — registra la factura real (`start`, `end` y `total_ars` son obligatorios):
@@ -185,7 +195,7 @@ data:
   file_hash: "0e1f2a3b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
 ```
 
-`epe_tarifa.simulate_bill` — devuelve el desglose de una factura sin guardar nada (`kwh` es obligatorio; respuesta con `basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended`, `bloque`):
+`epe_tarifa.simulate_bill` — devuelve el desglose de una factura sin guardar nada (`kwh` es obligatorio; respuesta con `basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended`, `bloque`, `cuota`, `energia`, `dias` y `bloques`):
 
 ```yaml
 service: epe_tarifa.simulate_bill
@@ -247,13 +257,49 @@ urbana con subsidio de la zona templada cálida es `1AG` en octubre de 2026 y
 `1AD` en noviembre. Para encontrarla sin depender del código está
 `cut.select_row(parsed, zona="templadas calidas", subsidio=True, caracteristica="urbano")`.
 
-**Esta etapa es sólo lectura**: el cálculo de la factura sigue usando la tarifa
-vigente (3 bloques 150/150/excedente y el CAP cargado con `update_tariff`). El
-uso de las filas del CUT en el cálculo (elección de fila por `tarifa_codigo`,
-4 bloques bimestrales, bonificación del Decreto 943/2025 sólo sobre el bloque
-base y prorrateo por días entre dos cuadros) es la etapa siguiente. El detalle
-del parser, del formato devuelto y de lo que falta está en
-**[docs/cut.md](docs/cut.md)**.
+El store conserva los **últimos cuatro cuadros** (`months`), que es lo que
+necesita un bimestre que cruza hasta tres. El detalle del parser y del formato
+devuelto está en **[docs/cut.md](docs/cut.md)**.
+
+## Cálculo de la factura
+
+Desde 0.1.45 la factura se calcula con **las filas del CUT**, no con una tabla
+fija. El período se describe como una lista de **tramos** (el cuadro de cada mes
+con los días que declara la factura) y el modelo aplica cuota prorrateada,
+bloques del CUT prorrateados por días, bonificación del Decreto 943/2025 sólo
+sobre el bloque base, CAP del último cuadro e IVA sobre básico + CAP:
+
+```yaml
+# 1. qué fila del CUT es el suministro (una vez)
+service: epe_tarifa.update_tariff
+data:
+  zona: templadas calidas
+  subsidio: true
+  caracteristica: urbano
+---
+# 2. los días de cada cuadro, como los declara la factura
+service: epe_tarifa.set_period
+data:
+  tramos: |-
+    2026-08;11
+    2026-09;30
+    2026-10;19
+---
+# 3. el desglose
+service: epe_tarifa.simulate_bill
+data:
+  kwh: 239
+```
+
+Con los CUT de agosto, septiembre y octubre de 2026 importados, eso devuelve la
+factura 6/26 **al centavo**: básico 43.573,47 · CAP 2.715,50 · IVA 9.720,68 ·
+**total 59.739,28**. Las reglas, el oráculo completo y la API del módulo están
+en **[docs/calculo.md](docs/calculo.md)**.
+
+Sin CUT importado (o si la zona configurada no aparece en el cuadro) el cálculo
+usa la tarifa plana `p1`/`p2`/`p3` de `update_tariff`, como antes.
+`sensor.epe_tarifa_datos` expone en `cut_tramos` qué fila y qué fuente se usó en
+cada tramo, y en `detalle_proyectado` el desglose de la proyección.
 
 ## Requisitos
 
