@@ -16,6 +16,7 @@ from custom_components.epe_tarifa.cut import (
     parse_cut_pdf,
     parse_cut_text,
     parse_tarifa_codigo,
+    select_row,
 )
 
 CODIGOS = ["1AA", "1AE", "1AF", "1AG", "1BA", "1CA", "1DA", "1EA", "1NA", "1OA", "1PA"]
@@ -48,7 +49,9 @@ def test_parse_cut_text_subsidized_rows_keep_both_tramos(cut_text: str) -> None:
 
     templada = rows["1AG"]
     assert templada["subsidio"] is True
-    assert templada["zona"] == "templadas cálidas"
+    # La zona se guarda normalizada (minúsculas y sin acentos): es la clave
+    # con la que select_row encuentra la fila cuando cambia el código.
+    assert templada["zona"] == "templadas calidas"
     assert templada["cuota"] == 3829.89
     # El nivel superior es el primer tramo (hasta 350 kWh/mes).
     assert (templada["desde_kwh_mes"], templada["hasta_kwh_mes"]) == (0, 350)
@@ -60,8 +63,8 @@ def test_parse_cut_text_subsidized_rows_keep_both_tramos(cut_text: str) -> None:
     assert (mayor_350["desde_kwh_mes"], mayor_350["hasta_kwh_mes"]) == (350, None)
     assert [block["precio"] for block in mayor_350["blocks"]] == [140.4444, 150.5555, 160.6666, 312.7788]
 
-    assert rows["1AE"]["zona"] == "muy cálidas"
-    assert rows["1AF"]["zona"] == "cálidas"
+    assert rows["1AE"]["zona"] == "muy calidas"
+    assert rows["1AF"]["zona"] == "calidas"
     assert rows["1AA"]["zona"] is None
 
 
@@ -153,6 +156,28 @@ def test_parse_cut_text_partial_is_tolerant() -> None:
 def test_parse_tarifa_codigo(codigo: str, esperado: dict) -> None:
     """El código de la factura se parte en fila + tramo + segmento."""
     assert parse_tarifa_codigo(codigo) == esperado
+
+
+def test_select_row_busca_por_seccion(cut_text: str) -> None:
+    """select_row encuentra la fila por zona/subsidio aunque cambie el código."""
+    parsed = parse_cut_text(cut_text)
+
+    assert select_row(parsed, codigo="1ag")["codigo"] == "1AG"
+    assert select_row(parsed, zona="templadas cálidas", subsidio=True)["codigo"] == "1AG"
+    # "cálidas" es subcadena de "muy cálidas": gana la coincidencia exacta.
+    assert select_row(parsed, zona="calidas", subsidio=True)["codigo"] == "1AF"
+    assert select_row(parsed, subsidio=False, caracteristica="rural nocturno")["codigo"] == "1CA"
+    assert select_row(parsed, grupo="jubilados", caracteristica="urbano")["codigo"] == "1DA"
+
+
+def test_select_row_sin_coincidencias_devuelve_none(cut_text: str) -> None:
+    """Lo que no está devuelve None, no explota."""
+    parsed = parse_cut_text(cut_text)
+
+    assert select_row(parsed, codigo="9ZZ") is None
+    assert select_row(parsed, zona="patagonia") is None
+    assert select_row(parsed, grupo="electrodependiente") is None
+    assert select_row({}, zona="templadas cálidas") is None
 
 
 def test_cut_summary(cut_text: str) -> None:
