@@ -274,7 +274,7 @@
     },
     "simulate_bill": {
       "name": "Simular factura",
-      "description": "Calcula el desglose de una factura con la tarifa vigente, sin guardar nada.",
+      "description": "Calcula el desglose de una factura con los tramos de CUT del período, sin guardar nada.",
       "fields": {
         "kwh": {
           "name": "kWh",
