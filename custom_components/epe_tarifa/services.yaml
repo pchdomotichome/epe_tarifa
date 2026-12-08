@@ -185,6 +185,25 @@ import_cut_month:
       name: Mes de vigencia
       example: "2026-09"
 
+import_cut_from_url:
+  name: Importar CUT desde la web de la EPE
+  description: >-
+    Descarga el PDF del Cuadro Tarifario Unico por su fileHash, lo parsea y lo
+    guarda aparte (store epe_tarifa.cut). No modifica la tarifa vigente.
+  fields:
+    file_hash:
+      name: fileHash
+      required: true
+      description: "Identificador del archivo que publica la pagina de la EPE"
+      example: "0e1f2a3b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
+    api_key:
+      name: API key
+      description: "Sobrescribe la x-api-key publica del sitio (opcional)"
+    month:
+      name: Mes de vigencia
+      description: "Fuerza el mes YYYY-MM si el PDF no lo trae legible"
+      example: "2026-10"
+
 simulate_bill:
   name: Simular factura
   description: Calcula el desglose de una factura con la tarifa vigente, sin guardar nada.
