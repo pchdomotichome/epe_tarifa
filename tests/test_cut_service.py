@@ -89,7 +89,7 @@ async def test_import_cut_from_url_stores_cut_without_touching_tariff(
     assert persistido is not None
     assert sorted(persistido["rows"]) == sorted(coordinator.cut._data["rows"])
     guardado = coordinator.cut._data
-    assert guardado["rows"]["1AG"]["zona"] == "templadas cálidas"
+    assert guardado["rows"]["1AG"]["zona"] == "templadas calidas"  # normalizada, sin acentos
     assert guardado["rows"]["1AG"]["subsidio"] is True
     assert len(guardado["rows"]["1AG"]["tramos"]) == 2
     assert guardado["source"] == URL
