@@ -241,6 +241,12 @@ data:
 Después de importar, `sensor.epe_tarifa_datos` muestra `cut_month`, `cut_rows`,
 `cut_codigos`, `cut_cap_bands`, `cut_imported` y `cut_file_hash`.
 
+Cada fila se guarda **con su sección** (zona, con/sin subsidio, grupo y
+característica) porque **el código cambia todos los meses**: la residencial
+urbana con subsidio de la zona templada cálida es `1AG` en octubre de 2026 y
+`1AD` en noviembre. Para encontrarla sin depender del código está
+`cut.select_row(parsed, zona="templadas calidas", subsidio=True, caracteristica="urbano")`.
+
 **Esta etapa es sólo lectura**: el cálculo de la factura sigue usando la tarifa
 vigente (3 bloques 150/150/excedente y el CAP cargado con `update_tariff`). El
 uso de las filas del CUT en el cálculo (elección de fila por `tarifa_codigo`,
