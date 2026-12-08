@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .cut import cut_summary
 
 
 def _tail(items: list) -> dict[str, Any]:
@@ -24,6 +25,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
     base.update(
         {
             "tariff": dict(coordinator.tariff._data),
+            # CUT importado: sólo el resumen (mes, filas, bandas), no la tabla.
+            "cut": cut_summary(coordinator.cut._data),
             "period": dict(coordinator.period._data),
             "dolar": dict(coordinator.dolar._data),
             "bills": _tail(coordinator.bills._data.get("list", [])),

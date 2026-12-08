@@ -281,6 +281,24 @@
           "description": "Billing consumption to simulate"
         }
       }
+    },
+    "import_cut_from_url": {
+      "name": "Import tariff table from the EPE site",
+      "description": "Downloads the tariff table PDF by its fileHash, parses it and stores it aside. The active tariff is not modified.",
+      "fields": {
+        "file_hash": {
+          "name": "fileHash",
+          "description": "File identifier published on the EPE page"
+        },
+        "api_key": {
+          "name": "API key",
+          "description": "Overrides the site's public x-api-key (optional)"
+        },
+        "month": {
+          "name": "Effective month",
+          "description": "Forces the YYYY-MM month when the PDF does not state it"
+        }
+      }
     }
   },
   "issues": {
@@ -299,6 +317,14 @@
     "cut_pdf_failed": {
       "title": "EPE Tarifa: tariff PDF could not be parsed",
       "description": "Could not read `{path}`. Error: {error}"
+    },
+    "cut_download_failed": {
+      "title": "EPE Tarifa: tariff table download failed",
+      "description": "The tariff table could not be downloaded from the EPE site. Error: {error}"
+    },
+    "cut_parse_empty": {
+      "title": "EPE Tarifa: tariff table without rows",
+      "description": "The PDF downloaded from `{source}` was read but no tariff row was recognised."
     }
   }
 }

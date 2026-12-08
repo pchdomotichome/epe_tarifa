@@ -16,6 +16,26 @@ CONF_SENSOR_HOME = "sensor_home"
 DOLAR_URL = "https://dolarapi.com/v1/dolares/oficial"
 DOLAR_STORE = "epe_tarifa.dolar"
 
+# Cuadro Tarifario Único (CUT). La página publica cada PDF con su `fileHash`
+# embebido en el HTML y la descarga pide la x-api-key pública del sitio.
+CUT_PAGE_URL = "https://epe.santafe.gov.ar/institucional/usuarios"
+CUT_DOWNLOAD_URL = "https://epe.santafe.gov.ar/institucional-api/download/{file_hash}"
+CUT_API_KEY = "d745e6f4-6dd6-41b8-9a21-859e9bd1284b"
+CUT_STORE = "epe_tarifa.cut"
+
+# El CUT importado vive aparte de la tarifa vigente: la Fase 8a sólo lo guarda.
+DEFAULT_CUT = {
+    "month": None,
+    "vigencia": None,
+    "rows": {},
+    "cap_bands": [],
+    "taxes": {},
+    "errors": [],
+    "file_hash": None,
+    "source": None,
+    "imported": None,
+}
+
 BLOCKS = 150  # primeros/segundos 150 kWh
 
 DEFAULT_TARIFF = {
@@ -128,3 +148,5 @@ CONF_PCT_7797 = "pct_7797"
 CONF_PCT_IVA = "pct_iva"
 CONF_AHORRO_KWH = "ahorro_kwh"
 CONF_AHORRO_USD = "ahorro_usd"
+CONF_FILE_HASH = "file_hash"
+CONF_API_KEY = "api_key"

@@ -29,11 +29,13 @@ from .const import (
     BLOCKS,
     CONF_AHORRO_KWH,
     CONF_AHORRO_USD,
+    CONF_API_KEY,
     CONF_ARS,
     CONF_CAP_BANDS,
     CONF_CUOTA,
     CONF_END,
     CONF_FECHA,
+    CONF_FILE_HASH,
     CONF_KWH_METER,
     CONF_LEY12692,
     CONF_MONTH,
@@ -50,6 +52,10 @@ from .const import (
     CONF_START,
     CONF_TOTAL_ARS,
     CONF_USD,
+    CUT_API_KEY,
+    CUT_DOWNLOAD_URL,
+    CUT_STORE,
+    DEFAULT_CUT,
     DEFAULT_DOLAR,
     DEFAULT_PERIOD,
     DEFAULT_TARIFF,
@@ -61,11 +67,16 @@ from .const import (
     SENSORS,
     VERSION_STORAGE,
 )
+from .cut import cut_summary, parse_cut_pdf
 from .statistics import publish_bimester_statistics
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.SENSOR, Platform.NUMBER]
+
+# `fileHash` tal como lo embebe el HTML del sitio: sólo hex/guiones/_ (evita
+# que un valor con `/` o `?` arme otra URL).
+_FILE_HASH = re.compile(r"[A-Za-z0-9._-]{4,128}")
 
 
 def _block_total(kwh: float, tariff: dict) -> float:
@@ -167,11 +178,14 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.ledger = EpeStore(hass, "epe_tarifa.ledger", {"list": []})
         self.savings = EpeStore(hass, "epe_tarifa.savings", {"list": []})
         self.dolar = EpeStore(hass, DOLAR_STORE, dict(DEFAULT_DOLAR))
+        # Fase 8a: el CUT importado vive en su propio documento y no toca la
+        # tarifa vigente (el cálculo con estas filas es la Fase 8b).
+        self.cut = EpeStore(hass, CUT_STORE, dict(DEFAULT_CUT))
 
     # ------------------------------------------------------------------ setup
 
     async def async_load(self) -> None:
-        for store in (self.tariff, self.period, self.bills, self.ledger, self.savings, self.dolar):
+        for store in (self.tariff, self.period, self.bills, self.ledger, self.savings, self.dolar, self.cut):
             await store.async_load()
         await self.async_recompute()
 
@@ -518,6 +532,17 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         values["kwh_factura_meter"] = round(kwh_factura, 0)
         attrs["tariff_month"] = tariff.get("month")
         attrs["tariff"] = tariff
+
+        # Fase 8a: diagnóstico del CUT importado (sin las filas completas, que
+        # no entran en los atributos de una entidad).
+        cut = self.cut._data
+        cut_rows = cut.get("rows") or {}
+        attrs["cut_month"] = cut.get("month")
+        attrs["cut_rows"] = len(cut_rows)
+        attrs["cut_codigos"] = sorted(cut_rows)
+        attrs["cut_cap_bands"] = len(cut.get("cap_bands") or [])
+        attrs["cut_imported"] = cut.get("imported")
+        attrs["cut_file_hash"] = cut.get("file_hash")
 
         total_factura = 0.0
         desvio = 0.0
@@ -1072,6 +1097,59 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.tariff._data = tariff
         return extracted
 
+    # --------------------------------------------------------------- CUT (8a)
+
+    async def svc_import_cut_from_url(self, call: ServiceCall) -> dict:
+        """Descarga el PDF del CUT por `file_hash`, lo parsea y lo guarda aparte.
+
+        No toca la tarifa vigente: la Fase 8a sólo deja el cuadro disponible en
+        el store `epe_tarifa.cut` (y en los atributos de diagnóstico).
+        """
+        file_hash = str(call.data[CONF_FILE_HASH]).strip()
+        if not _FILE_HASH.fullmatch(file_hash):
+            raise HomeAssistantError(f"file_hash inválido: {file_hash!r}")
+        api_key = str(call.data.get(CONF_API_KEY) or CUT_API_KEY)
+        url = CUT_DOWNLOAD_URL.format(file_hash=file_hash)
+
+        data = await self._download_cut(url, api_key)
+        # pdfminer bloquea: parsear en el executor, nunca en el event loop.
+        parsed = await self.hass.async_add_executor_job(parse_cut_pdf, data)
+
+        month = call.data.get(CONF_MONTH)
+        if month:
+            parsed["month"] = str(month)
+        parsed.update(
+            {
+                "file_hash": file_hash,
+                "source": url,
+                "imported": dt_util.utcnow().isoformat(),
+                "bytes": len(data),
+            }
+        )
+        await self.cut.async_save(parsed)
+        empty = not parsed.get("rows")
+        self._set_repair("cut_parse", empty, "cut_parse_empty", {"source": url})  # P11
+        if empty:
+            _LOGGER.warning("epe_tarifa: el CUT descargado no tiene filas reconocibles (%s)", url)
+        await self.async_recompute()  # refresca los atributos de diagnóstico
+        return cut_summary(parsed)
+
+    async def _download_cut(self, url: str, api_key: str) -> bytes:
+        """GET del PDF con la x-api-key del sitio; errores como HomeAssistantError."""
+        try:
+            session = async_get_clientsession(self.hass)
+            timeout = aiohttp.ClientTimeout(total=60)  # PDF de 5 páginas
+            async with session.get(url, headers={"x-api-key": api_key}, timeout=timeout) as resp:
+                resp.raise_for_status()
+                data = await resp.read()
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            self._set_repair("cut_download", True, "cut_download_failed", {"error": str(exc)})  # P11
+            raise HomeAssistantError(f"No se pudo descargar el CUT: {exc}") from exc
+        self._set_repair("cut_download", False, "cut_download_failed")
+        if not data.startswith(b"%PDF"):
+            raise HomeAssistantError(f"La descarga no es un PDF ({len(data)} bytes); revisá el file_hash")
+        return data
+
 
 async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Migra la entrada de configuración. El entry es data={} y no requiere migración real."""
@@ -1225,6 +1303,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ),
         coordinator.svc_import_cut_month,
     )
+    _register(
+        "import_cut_from_url",
+        vol.Schema(
+            {
+                vol.Required(CONF_FILE_HASH): cv.string,
+                vol.Optional(CONF_API_KEY): cv.string,
+                vol.Optional(CONF_MONTH): cv.string,
+            }
+        ),
+        coordinator.svc_import_cut_from_url,
+    )
     return True
 
 
@@ -1242,6 +1331,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "update_dolar_now",
         "import_history_csv",
         "import_cut_month",
+        "import_cut_from_url",
+        "simulate_bill",
     ):
         if hass.services.has_service(DOMAIN, service):
             hass.services.async_remove(DOMAIN, service)

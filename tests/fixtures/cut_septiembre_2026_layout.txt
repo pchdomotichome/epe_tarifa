@@ -1,0 +1,243 @@
+EMPRESA PROVINCIAL DE LA ENERGIA DE SANTA FE
+Consumos registrados desde el 1 de SEPTIEMBRE de 2026
+CUADRO TARIFARIO RESIDENCIAL COMPLETO MENSUAL - FACTURACION BIMESTRAL
+TARIFA RESIDENCIAL - SIN SUBSIDIO - Decreto P.E.N. N° 943/2025 y Resolución N° 238/2026 - SUBSIDIO ENERGÉTICO FOCALIZADO
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)
+1AA   Urbano
+1NA   Servicio Oficial Nacional
+3.817,19016   244,51638   266,69822   359,84655   431,45602
+1OA   Servicio Oficial Provincial
+Residencial hasta 20 kW
+1PA   Servicio Oficial Municipal
+1BA   Rural   5.344,06622   263,31203   301,54625   443,56992   487,63960
+1CA   Rural - Nocturno   0,00000   206,92507   226,04218   297,05401   319,08885
+Jubilados y Pensionados   1DA   Urbano
+3.817,19016   169,73178   189,09969
+Hasta 120 kWh/mes   1EA   Rural
+Cuota de   Primeros 150   Siguientes 150   Siguientes 200   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   500 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)
+Uso colectivo en edificios en propiedad
+Residencial   1QA   3.817,19016   244,51638   266,69822   359,84655   431,45602
+horizontal
+TARIFA SOCIAL DECRETO PROVINCIAL N° 449/2011 - RESOLUCIÓN CONJUNTA N° 1899/2025
+Hasta 500 kWh/mes   Mayor a 500 kWh/mes
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 150   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   500 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)
+Tarifa Social Provincial 1   1FA   Urbano
+3.817,19016   159,93593   173,77013   213,33064   290,99706   3.817,19016   204,50683   290,99706   431,45602
+hasta 2,2 kW   1GA   Rural
+Hasta 500
+Mayor a 500 kWh/mes
+kWh/mes
+Primeros   Excedente de
+Cuota de   Cuota de
+Código   499999,5   499999,5
+Tipo de Usuario   Característica   Servicio   Servicio
+Tarifario   kWh/mes   kWh/mes
+$/sum. Mes   $/sum. Mes
+($/kWh)   ($/kWh)
+1HA   Urbano
+Tarifa Social Provincial 2   30.756,72948   30.756,72948   0,00000   0,00000
+1IA   Rural
+TARIFA ELECTRODEPENDIENTE Ley Provincial N° 13.811
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)
+Electrodependiente   1YA   Urbano
+0,00000   0,00000   0,00000   0,00000   0,00000
+Provincial   1ZA   Rural
+
+EMPRESA PROVINCIAL DE LA ENERGIA DE SANTA FE
+Consumos registrados desde el 1 de SEPTIEMBRE de 2026
+CUADRO TARIFARIO RESIDENCIAL COMPLETO MENSUAL - FACTURACION BIMESTRAL
+TARIFA RESIDENCIAL - CON SUBSIDIO - Decreto P.E.N. N° 943/2025 y Resolución N° 238/2026 - SUBSIDIO ENERGÉTICO FOCALIZADO
+Localidades MUY CÁLIDAS - Zonas Bioambientales Ia y Ib - Norma IRAM 11603:2012.
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 200   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   550 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)
+1AE   Urbano
+1NE   Servicio Oficial Nacional
+3.817,19016   139,10579   161,28763   254,43596   431,45602   3.817,19016   265,16790   431,45602   431,45602
+1OE   Servicio Oficial Provincial
+Residencial hasta 20 kW
+1PE   Servicio Oficial Municipal
+1BE   Rural   5.344,06622   157,90144   196,13566   338,15933   487,63960   5.344,06622   320,57065   487,63960   487,63960
+1CE   Rural - Nocturno   0,00000   101,51448   120,63159   191,64342   319,08885   0,00000   205,43707   319,08885   319,08885
+Jubilados y Pensionados   1DE   Urbano
+3.817,19016   64,32119   83,68910
+Hasta 120 kWh/mes   1EE   Rural
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 150   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 150   Siguientes 50   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   kWh/mes   550 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)
+Uso colectivo en edificios en propiedad
+Residencial   1QE   3.817,19016   139,10579   161,28763   359,84655   3.817,19016   210,26400   359,84655   431,45602   431,45602
+horizontal
+TARIFA SOCIAL DECRETO PROVINCIAL N° 449/2011 - RESOLUCIÓN CONJUNTA N° 1899/2025
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 150   Siguientes 50   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   kWh/mes   550 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)
+Tarifa Social Provincial 1   1FE   Urbano
+3.817,19016   54,52534   68,35954   107,92005   290,99706   3.817,19016   144,27221   290,99706   431,45602   431,45602
+hasta 2,2 kW   1GE   Rural
+Hasta 500
+Mayor a 500 kWh/mes
+kWh/mes
+Primeros   Excedente de
+Cuota de   Cuota de   Siguientes 0
+Código   499999,5   499999,5
+Tipo de Usuario   Característica   Servicio   Servicio   kWh/mes
+Tarifario   kWh/mes   kWh/mes
+$/sum. Mes   $/sum. Mes   ($/kWh)
+($/kWh)   ($/kWh)
+1HE   Urbano
+Tarifa Social Provincial 2   22.156,41278   22.156,41278   0,00000   0,00000   0,00000
+1IE   Rural
+
+EMPRESA PROVINCIAL DE LA ENERGIA DE SANTA FE
+Consumos registrados desde el 1 de SEPTIEMBRE de 2026
+CUADRO TARIFARIO RESIDENCIAL COMPLETO MENSUAL - FACTURACION BIMESTRAL
+TARIFA RESIDENCIAL - CON SUBSIDIO - Decreto P.E.N. N° 943/2025 y Resolución N° 238/2026 - SUBSIDIO ENERGÉTICO FOCALIZADO
+Localidades CÁLIDAS - Zonas Bioambientales IIa y IIb - Norma IRAM 11603:2012.
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 20   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   370 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)
+1AF   Urbano
+1NF   Servicio Oficial Nacional
+3.817,19016   139,10579   161,28763   254,43596   431,45602   3.817,19016   265,16790   431,45602   431,45602
+1OF   Servicio Oficial Provincial
+Residencial hasta 20 kW
+1PF   Servicio Oficial Municipal
+1BF   Rural   5.344,06622   157,90144   196,13566   338,15933   487,63960   5.344,06622   320,57065   487,63960   487,63960
+1CF   Rural - Nocturno   0,00000   101,51448   120,63159   191,64342   319,08885   0,00000   205,43707   319,08885   319,08885
+Jubilados y Pensionados   1DF   Urbano
+3.817,19016   64,32119   83,68910
+Hasta 120 kWh/mes   1EF   Rural
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 150   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 20   Siguientes 130   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   kWh/mes   500 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)
+Uso colectivo en edificios en propiedad
+Residencial   1QF   3.817,19016   139,10579   161,28763   359,84655   3.817,19016   210,26400   359,84655   359,84655   431,45602
+horizontal
+TARIFA SOCIAL DECRETO PROVINCIAL N° 449/2011 - RESOLUCIÓN CONJUNTA N° 1899/2025
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 20   Siguientes 130   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   kWh/mes   500 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)
+Tarifa Social Provincial 1   1FF   Urbano
+3.817,19016   54,52534   68,35954   107,92005   290,99706   3.817,19016   144,27221   290,99706   290,99706   431,45602
+hasta 2,2 kW   1GF   Rural
+Hasta 500
+Mayor a 500 kWh/mes
+kWh/mes
+Primeros   Excedente de
+Cuota de   Cuota de
+Código   499999,5   499999,5
+Tipo de Usuario   Característica   Servicio   Servicio
+Tarifario   kWh/mes   kWh/mes
+$/sum. Mes   $/sum. Mes
+($/kWh)   ($/kWh)
+1HF   Urbano
+Tarifa Social Provincial 2   22.156,41278   22.156,41278   0,00000   0,00000
+1IF   Rural
+
+EMPRESA PROVINCIAL DE LA ENERGIA DE SANTA FE
+Consumos registrados desde el 1 de SEPTIEMBRE de 2026
+CUADRO TARIFARIO RESIDENCIAL COMPLETO MENSUAL - FACTURACION BIMESTRAL
+TARIFA RESIDENCIAL - CON SUBSIDIO - Decreto P.E.N. N° 943/2025 y Resolución N° 238/2026 - SUBSIDIO ENERGÉTICO FOCALIZADO
+Localidades TEMPLADAS CÁLIDAS - Zonas Bioambientales IIIa y IIIb - Norma IRAM 11603:2012.
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de   Cuota de   Primeros 350   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   350 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)
+1AG   Urbano
+1NG   Servicio Oficial Nacional
+3.817,19016   139,10579   161,28763   254,43596   431,45602   3.817,19016   265,16790   431,45602
+1OG   Servicio Oficial Provincial
+Residencial hasta 20 kW
+1PG   Servicio Oficial Municipal
+1BG   Rural   5.344,06622   157,90144   196,13566   338,15933   487,63960   5.344,06622   320,57065   487,63960
+1CG   Rural - Nocturno   0,00000   101,51448   120,63159   191,64342   319,08885   0,00000   205,43707   319,08885
+Jubilados y Pensionados   1DG   Urbano
+3.817,19016   64,32119   83,68910
+Hasta 120 kWh/mes   1EG   Rural
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 150   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 150   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   500 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)
+Uso colectivo en edificios en propiedad
+Residencial   1QG   3.817,19016   139,10579   161,28763   359,84655   3.817,19016   210,26400   359,84655   431,45602
+horizontal
+TARIFA SOCIAL DECRETO PROVINCIAL N° 449/2011 - RESOLUCIÓN CONJUNTA N° 1899/2025
+Hasta 350 kWh/mes   Mayor a 350 kWh/mes
+Cuota de   Primeros 75   Siguientes 75   Siguientes 150   Excedente de   Cuota de   Primeros 350   Siguientes 150   Excedente de
+Código
+Tipo de Usuario   Característica   Servicio   kWh/mes   kWh/mes   kWh/mes   300 kWh/mes   Servicio   kWh/mes   kWh/mes   500 kWh/mes
+Tarifario
+$/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)   ($/kWh)   $/sum. Mes   ($/kWh)   ($/kWh)   ($/kWh)
+Tarifa Social Provincial 1   1FG   Urbano
+3.817,19016   54,52534   68,35954   107,92005   290,99706   3.817,19016   144,27221   290,99706   431,45602
+hasta 2,2 kW   1GG   Rural
+Hasta 500
+Mayor a 500 kWh/mes
+kWh/mes
+Primeros   Excedente de
+Cuota de   Cuota de
+Código   499999,5   499999,5
+Tipo de Usuario   Característica   Servicio   Servicio
+Tarifario   kWh/mes   kWh/mes
+$/sum. Mes   $/sum. Mes
+($/kWh)   ($/kWh)
+1HG   Urbano
+Tarifa Social Provincial 2   22.156,41280   22.156,41280   0,00000   0,00000
+1IG   Rural
+
+EMPRESA PROVINCIAL DE LA ENERGIA DE SANTA FE
+Consumos registrados desde el 1 de SEPTIEMBRE de 2026
+CUADRO TARIFARIO RESIDENCIAL COMPLETO MENSUAL - FACTURACION BIMESTRAL
+VALOR CUOTA PARTE ALUMBRADO PÚBLICO (MENSUAL)   IMPUESTOS (Los porcentajes indicados se aplicarán sobre el importe básico)
+(Bandas de consumo bimestrales)   Nacionales:
+$/MES
+kWh/BIM.   Ley N° 23.349 (IVA): Monotributo 27,00%. Cons. Final 21,00%. Resp. Inscripto 27,00%
+0 - 120   540,39085   Provinciales:
+121 - 240   1.339,59141   Ley N° 12.692 Energías Renovables 230,81 $/mes
+241 - 300   5.473,08757   Ley N° 6.604 - FER - Decreto N° 2.258 Fondo de Electrificación Rural 1,50 %
+301 - 450   8.944,22610   Municipales:
+451 - 599   13.408,69549   Ley N° 7.797 6,00 % (Excepto Ofic., Alum. Públ., Distr. Rurales y Tracción)
+600 - 999   18.154,88878   Ord. 1.592/62 y 1.618/62 para la Ciudad de Rosario 0,60 % y 1,80 % respect.
+1000 - 1400   22.461,71533
+1401 - 2800   27.000,95453
+2801 - 5000   55.652,98333   CAP NO APLICABLE a Usuarios con Tarifas Sociales Provinciales y Usuarios Electrodependientes Provinciales
+5001 - o más   79.504,26261
