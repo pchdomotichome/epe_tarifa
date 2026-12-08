@@ -9,6 +9,8 @@ Integración personalizada para Home Assistant que controla el **costo de la ene
 
 > Proyecto personal, no afiliado a EPE. Los valores del cuadro tarifario se actualizan manualmente (o importando el PDF del CUT) y son responsabilidad del usuario.
 
+> **Aviso:** proyecto independiente. No está afiliado a la Empresa Provincial de la Energía de Santa Fe; «EPE» y su logotipo son marcas de su titular y se usan sólo para identificar el servicio que esta integración consulta.
+
 ## Características
 
 - **Receta de factura EPE** validada al centavo: cuota de servicio + bloques (150/150/excedente) + impuestos Ley 6604 (1,5%) y Ley 7797 (6%) + Cuota Alumbrado Público (CAP por bandas de kWh) + IVA 21% (sobre Básico+CAP) + Ley 12692.
