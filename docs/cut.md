@@ -1,8 +1,9 @@
-# Cuadro Tarifario Único (CUT) — parser (Fase 8a)
+# Cuadro Tarifario Único (CUT) — descubrimiento y parser
 
-Esta nota describe **qué lee** la integración del PDF del CUT de la EPE, **qué guarda**
-y **qué todavía no hace**. El parser es sólo lectura; el **cálculo** que usa estas
-filas está en [docs/calculo.md](calculo.md) (Fase 8b).
+Esta nota describe **cómo se encuentra** el cuadro publicado, **qué lee** la
+integración de ese PDF, **qué guarda** y **qué todavía no hace**. El parser es
+sólo lectura; el **cálculo** que usa estas filas está en
+[docs/calculo.md](calculo.md).
 
 ## De dónde sale el PDF
 
@@ -17,6 +18,81 @@ x-api-key: <clave pública del sitio>
 
 El servicio `epe_tarifa.import_cut_from_url` hace exactamente eso con el
 `file_hash` que le pases (la clave se puede sobrescribir con `api_key`).
+
+## Cómo se descubre el `fileHash` (Fase 9)
+
+La página es [Astro](https://astro.build/) y serializa las props de cada archivo
+dentro de un atributo HTML, con las comillas escapadas como `&quot;`:
+
+```text
+"id":[0,"263"],"title":[0,"Cuadro Tarifario Octubre 2026"],
+"fileName":[0,"CUT_Residencial_Octubre_2026.pdf"],
+"fileHash":[0,"5acb3ae9-59e6-4c7b-a2b1-cad481ff0f7f"]
+```
+
+`parse_cut_list(html)` desescapa el HTML, busca cada `fileName` que termine en
+`.pdf` y lo empareja con el `fileHash` **más cercano** (ventana de 2000
+caracteres, prefiriendo el que viene después, que es el orden del sitio) y con
+el `title` más cercano hacia atrás. De ahí sale una lista de
+`{month, file_name, file_hash, title}`:
+
+- **Sólo residenciales**: el nombre tiene que empezar con `CUT_Residencial_…`.
+  Los `CUT_No_Residencial_*` se descartan (`solo_residenciales=False` los
+  incluye, para diagnóstico).
+- El **mes** sale del nombre del archivo (`Octubre_2026` → `2026-10`) y, si ahí
+  no hay fecha, del título. Si no se entiende queda `month: None` y ese archivo
+  nunca se elige.
+- Un `fileHash` que no sea `[A-Za-z0-9._-]{4,128}` se descarta: ese valor arma
+  una URL.
+- La función **no lanza excepciones**: HTML vacío, roto o cambiado → lista
+  vacía.
+
+`latest_cut(items)` devuelve el de `month` más alto (la EPE publica sólo el mes
+actual y el anterior), sin depender del orden de la página.
+
+El servicio **`epe_tarifa.import_cut_latest`** une las dos puntas: baja la
+página, elige el más reciente, y lo descarga y guarda con el mismo camino que
+`import_cut_from_url`. Es **idempotente** — si ese mes ya está guardado con ese
+mismo `fileHash` responde `imported: false` y no descarga el PDF:
+
+```yaml
+service: epe_tarifa.import_cut_latest
+# opcionales:
+#   check: true    -> sólo mira qué hay publicado (no descarga ni guarda)
+#   force: true    -> importa aunque ese mes ya esté
+#   api_key: "..." -> sobrescribe la x-api-key pública
+```
+
+```yaml
+# respuesta
+imported: true
+month: "2026-10"
+file_name: CUT_Residencial_Octubre_2026.pdf
+file_hash: 5acb3ae9-59e6-4c7b-a2b1-cad481ff0f7f
+title: Cuadro Tarifario Octubre 2026
+available: ["2026-10", "2026-09"]
+stored_month: "2026-10"
+cut: {month: "2026-10", rows: 11, ...}   # sólo cuando importó
+```
+
+Cada llamada (incluso con `check: true`) deja en `sensor.epe_tarifa_datos` el
+atributo **`cut_available_month`** — el mes más nuevo publicado — y
+`cut_available_checked` con la marca de tiempo. Comparándolo con `cut_month` se
+ve si hay un cuadro nuevo **sin importarlo**:
+
+```yaml
+# avisar cuando la EPE publica un CUT que todavía no está importado
+template:
+  - binary_sensor:
+      - name: "CUT nuevo disponible"
+        state: >-
+          {{ state_attr('sensor.epe_tarifa_datos', 'cut_available_month')
+             not in [none, state_attr('sensor.epe_tarifa_datos', 'cut_month')] }}
+```
+
+Si la página no responde queda el Repair `cut_page_failed`; si responde pero no
+se reconoce ningún residencial, `cut_list_empty` (y el servicio falla con un
+error claro, sin tocar lo guardado).
 
 ## Cómo se lee el PDF
 
@@ -121,7 +197,11 @@ Convenciones importantes:
 - Respuesta del servicio (`return_response`): mes, cantidad de filas, códigos,
   cantidad y rangos de bandas de CAP, impuestos y `errors`.
 - Diagnóstico en `sensor.epe_tarifa_datos`: `cut_month`, `cut_rows`,
-  `cut_codigos`, `cut_cap_bands`, `cut_imported`, `cut_file_hash`.
+  `cut_codigos`, `cut_cap_bands`, `cut_imported`, `cut_file_hash`,
+  `cut_available_month` y `cut_available_checked`.
+- Lo **publicado** (lo que vio la última consulta a la página) queda en el mismo
+  store bajo `available`, `available_month` y `available_checked`, y se conserva
+  al guardar un cuadro nuevo.
 - Descarga de diagnóstico (`diagnostics.py`): el mismo resumen, sin la tabla.
 
 ## Qué hace la Fase 8b con estas filas
@@ -138,8 +218,9 @@ Lo que sigue sin hacer el parser:
 - No elige la fila por `tarifa_codigo` (`1AG0 CS`): `parse_tarifa_codigo()` lo
   interpreta, pero el suministro se configura con zona + subsidio +
   característica (`update_tariff`).
-- No programa descargas automáticas: la importación es manual (servicio). El
-  store conserva los últimos cuatro meses (`months`), que es lo que necesita un
+- No programa descargas automáticas: `import_cut_latest` hay que dispararlo
+  (una automatización mensual alcanza, el servicio es idempotente). El store
+  conserva los últimos cuatro meses (`months`), que es lo que necesita un
   bimestre que cruza hasta tres cuadros.
 - No lee la tarifa social (Decreto provincial 449/2011) ni usa el IVA del 27 %.
 
@@ -148,6 +229,11 @@ Lo que sigue sin hacer el parser:
 - `tests/test_cut.py` y `tests/test_cut_service.py` usan un **CUT sintético**
   generado en `tests/conftest.py`: un PDF de 5 páginas armado en memoria, con
   números inventados, que cubre la ruta completa bytes → pdfminer → parser.
+- El descubrimiento se prueba contra una **página sintética** (`build_cut_page()`
+  en `conftest.py`, con las props escapadas como el sitio real): dos cuadros
+  residenciales y uno no residencial que tiene que ignorarse. Los tests del
+  servicio cubren además la idempotencia, `check`, `force`, la página caída y el
+  listado irreconocible.
 - `tests/test_cut_real.py` corre sobre el **texto de los CUT reales** de agosto,
   septiembre, octubre y noviembre de 2026 (`tests/fixtures/*.txt`, información
   pública de la EPE) y valida valores concretos: cuotas, precios de cada bloque,

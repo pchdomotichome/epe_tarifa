@@ -80,6 +80,7 @@ El análisis de `state_class` y de las series de estadísticas de largo plazo de
 | `epe_tarifa.import_history_csv` — Importar histórico CSV | Importa facturas históricas (CSV ';') y siembra el ahorro acumulado para amortización. |
 | `epe_tarifa.import_cut_month` — Importar Cuadro Tarifario | Parsea un PDF del CUT (local) y actualiza la tarifa vigente. |
 | `epe_tarifa.import_cut_from_url` — Importar CUT desde la web de la EPE | Descarga el PDF del CUT por su `fileHash`, lo parsea y lo guarda aparte (no toca la tarifa vigente). |
+| `epe_tarifa.import_cut_latest` — Importar el último CUT publicado | Busca en la página de la EPE el cuadro residencial más reciente y lo importa si es nuevo (idempotente). |
 | `epe_tarifa.simulate_bill` — Simular factura | Calcula el desglose de una factura con los tramos de CUT del período, sin guardar nada. |
 
 ### Ejemplos (un YAML por servicio)
@@ -195,6 +196,12 @@ data:
   file_hash: "0e1f2a3b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
 ```
 
+`epe_tarifa.import_cut_latest` — hace lo mismo pero **buscando solo** el `fileHash`: lee la página de la EPE, se queda con el `CUT_Residencial_*` más reciente y lo importa si es nuevo. No lleva parámetros obligatorios (`check: true` sólo consulta, `force: true` reimporta, `api_key` sobrescribe la clave pública). Devuelve `imported`, `month`, `file_name`, `file_hash`, `available` y, cuando importó, el resumen del cuadro:
+
+```yaml
+service: epe_tarifa.import_cut_latest
+```
+
 `epe_tarifa.simulate_bill` — devuelve el desglose de una factura sin guardar nada (`kwh` es obligatorio; respuesta con `basico`, `cap`, `leyes`, `iva`, `ley12692`, `total`, `blended`, `bloque`, `cuota`, `energia`, `dias` y `bloques`):
 
 ```yaml
@@ -243,13 +250,21 @@ guardarlo estructurado (filas por código, bloques, zonas, bandas de CAP e
 impuestos) en su propio store `.storage/epe_tarifa.cut`:
 
 ```yaml
-service: epe_tarifa.import_cut_from_url
-data:
-  file_hash: "<fileHash que publica la página de la EPE>"
+service: epe_tarifa.import_cut_latest   # busca el más reciente y lo importa
 ```
 
+Desde 0.1.47 no hace falta buscar el `fileHash` a mano: `import_cut_latest` lee
+la página, elige el `CUT_Residencial_*` más nuevo (ignora los no residenciales)
+y lo descarga. Es **idempotente** — si ese mes ya está guardado responde
+`imported: false` sin bajar el PDF —, así que se puede disparar con una
+automatización mensual. Para un cuadro puntual sigue estando
+`import_cut_from_url` con su `file_hash`.
+
 Después de importar, `sensor.epe_tarifa_datos` muestra `cut_month`, `cut_rows`,
-`cut_codigos`, `cut_cap_bands`, `cut_imported` y `cut_file_hash`.
+`cut_codigos`, `cut_cap_bands`, `cut_imported` y `cut_file_hash`. El atributo
+**`cut_available_month`** (el mes más nuevo publicado, con
+`cut_available_checked`) permite ver si hay un CUT nuevo **sin importarlo**:
+basta con `import_cut_latest` con `check: true`.
 
 Cada fila se guarda **con su sección** (zona, con/sin subsidio, grupo y
 característica) porque **el código cambia todos los meses**: la residencial
