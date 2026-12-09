@@ -266,8 +266,8 @@ devuelto está en **[docs/cut.md](docs/cut.md)**.
 Desde 0.1.45 la factura se calcula con **las filas del CUT**, no con una tabla
 fija. El período se describe como una lista de **tramos** (el cuadro de cada mes
 con los días que declara la factura) y el modelo aplica cuota prorrateada,
-bloques del CUT prorrateados por días, bonificación del Decreto 943/2025 sólo
-sobre el bloque base, CAP del último cuadro e IVA sobre básico + CAP:
+bloques del CUT prorrateados por días, cada escalón al precio de la fila elegida
+(el subsidio ya viene en esa fila) y CAP del último cuadro e IVA sobre básico + CAP:
 
 ```yaml
 # 1. qué fila del CUT es el suministro (una vez)

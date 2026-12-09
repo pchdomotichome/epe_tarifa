@@ -127,54 +127,45 @@ def test_iva_sobre_basico_mas_cap(tramos: list[dict]) -> None:
 
 
 def test_bloques_del_periodo(tramos: list[dict]) -> None:
-    """Topes mensuales 75/150/300 prorrateados → 150/300 y el bloque base 355."""
+    """Topes mensuales 75/150/300 prorrateados → 150/300/600 (sin recorte)."""
     escalones = billing.period_blocks(tramos, KWH_6_26 / 2)
-    assert [e["hasta"] for e in escalones] == [150.0, 300.0, 355.0, None]
-    # 355 = 300 kWh/mes × 11/30 (agosto) + 150 × 30/30 + 150 × 19/30.
-    assert escalones[2]["hasta"] == 300 * 11 / 30 + 150 + 150 * 19 / 30
+    assert [e["hasta"] for e in escalones] == [150.0, 300.0, 600.0, None]
+    # 600 = 300 kWh/mes × 11/30 (agosto) + 300 × 30/30 + 300 × 19/30.
+    assert escalones[2]["hasta"] == 300 * 11 / 30 + 300 + 300 * 19 / 30
 
 
-def test_bloque_base_mes() -> None:
-    """Decreto 943/2025: 300 kWh/mes en verano/invierno, 150 en los templados."""
-    assert billing.bloque_base_mes("2026-08") == 300
-    assert billing.bloque_base_mes("2026-10") == 150
-    assert [billing.bloque_base_mes(m) for m in range(1, 13)] == [
-        300,
-        300,
-        150,
-        150,
-        300,
-        300,
-        300,
-        300,
-        150,
-        150,
-        150,
-        300,
-    ]
-    assert billing.bloque_base_mes(None) == 150  # sin mes, el caso conservador
+def test_excedente_paga_el_bloque_del_cuadro() -> None:
+    """Arriba del primer bloque se paga el precio del escalón, no el excedente.
 
-
-def test_excedente_del_bloque_base_paga_pleno() -> None:
-    """Con subsidio, arriba del bloque base se paga el precio pleno.
-
-    Septiembre + octubre son meses de 150 kWh/mes: el bloque base del bimestre
-    es de 300 kWh y el tercer bloque bonificado (300 kWh/mes → 600) no llega a
-    usarse nunca.
+    El CUT publica la tabla CON SUBSIDIO con cuatro escalones (75/150/300/más):
+    pasar el primer bloque no salta al precio del excedente, sigue el escalón
+    que corresponde. Antes se recortaba en el "bloque base" y se cobraba el
+    último precio (440,80713) desde el kWh 301 — 21 % de sobreprecio a 420 kWh.
     """
     docs = [cut("septiembre"), cut("octubre")]
     tramos = [billing.tramo_from_cut(doc, fila(doc), 30, m) for doc, m in zip(docs, ("2026-09", "2026-10"))]
     escalones = billing.period_blocks(tramos, 200)
-    assert [e["hasta"] for e in escalones] == [150.0, 300.0, None]
+    assert [e["hasta"] for e in escalones] == [150.0, 300.0, 600.0, None]
 
-    pleno = fila(docs[-1])["blocks"][-1]["precio"]
-    # El precio pleno de la fila con subsidio es el de la fila sin subsidio.
-    assert pleno == fila(docs[-1], subsidio=False)["blocks"][-1]["precio"] == 440.80713
-    assert billing.marginal_price(400, tramos) == pleno
+    tercero = fila(docs[-1])["blocks"][2]["precio"]
+    assert tercero == 261.40335
+    assert billing.marginal_price(400, tramos) == tercero
 
     bloques = billing.fancy_total(400, tramos)["bloques"]
     assert [b["kwh"] for b in bloques] == [150.0, 150.0, 100.0]
-    assert bloques[-1]["precio"] == round(pleno, 4)  # el desglose redondea a 4
+    assert bloques[-1]["precio"] == round(tercero, 4)
+
+
+def test_simulacion_420kwh_no_usa_el_precio_del_excedente() -> None:
+    """420 kWh (210/mes) caen en el tercer escalón del cuadro, no en el cuarto."""
+    doc = cut("octubre")
+    tramos = [billing.tramo_from_cut(doc, fila(doc), 60, "2026-10")]
+    ref = billing.fancy_total(420, tramos)
+    assert [b["kwh"] for b in ref["bloques"]] == [150.0, 150.0, 120.0]
+    assert ref["bloques"][-1]["precio"] == round(261.40335, 4)
+    # El total se calcula con los componentes sin redondear: puede diferir en 1 centavo.
+    suma = ref["basico"] + ref["leyes"] + ref["cap"] + ref["iva"] + ref["ley12692"]
+    assert abs(ref["total"] - suma) <= 0.02
 
 
 def test_sin_subsidio_usa_los_cuatro_bloques() -> None:
