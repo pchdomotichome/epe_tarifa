@@ -66,8 +66,8 @@ import io
 import logging
 import re
 import unicodedata
-from html import unescape
 from collections.abc import Mapping
+from html import unescape
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
