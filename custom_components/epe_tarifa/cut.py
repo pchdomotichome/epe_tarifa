@@ -66,6 +66,7 @@ import io
 import logging
 import re
 import unicodedata
+from collections.abc import Mapping
 from html import unescape
 from typing import Any
 
@@ -1006,3 +1007,16 @@ def cut_summary(parsed: dict[str, Any]) -> dict[str, Any]:
         "file_hash": parsed.get("file_hash"),
         "imported": parsed.get("imported"),
     }
+
+
+def cut_pendiente(cut: Mapping[str, Any]) -> bool:
+    """¿Hay un CUT publicado más nuevo que el importado?
+
+    ``available_month`` lo deja la última consulta al listado; ``month`` es el
+    cuadro guardado. Sin consulta previa no hay nada pendiente.
+    """
+    disponible = cut.get("available_month")
+    importado = cut.get("month")
+    if not disponible:
+        return False
+    return str(disponible) != str(importado or "")

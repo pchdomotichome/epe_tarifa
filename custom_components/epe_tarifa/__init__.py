@@ -90,7 +90,7 @@ from .statistics import publish_bimester_statistics
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR, Platform.NUMBER]
+PLATFORMS = [Platform.SENSOR, Platform.NUMBER, Platform.BINARY_SENSOR]
 
 # `fileHash` tal como lo embebe el HTML del sitio: sólo hex/guiones/_ (evita
 # que un valor con `/` o `?` arme otra URL).

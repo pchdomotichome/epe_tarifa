@@ -233,6 +233,11 @@
       "trifasica_dia": {
         "name": "Three-phase per day"
       }
+    },
+    "binary_sensor": {
+      "cut_nuevo_disponible": {
+        "name": "New CUT available"
+      }
     }
   },
   "services": {
