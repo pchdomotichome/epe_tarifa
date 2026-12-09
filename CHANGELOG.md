@@ -2,6 +2,27 @@
 
 Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); las versiones siguen el `manifest.json` y cada entrada indica el rango de commits que la compone (verificado con `git log <rango>`).
 
+## [0.1.49] - 2026-12-09 — Fase 10: el componente partido en módulos
+
+**Rango (contenido):** ver el PR de la fase (sin tocar `manifest.json`: el bump lo hace el mantenedor).
+
+### Cambiado
+
+- `__init__.py` pasa de **1618 a 89 líneas**: queda sólo como *entry point* de Home Assistant (`async_setup_entry`, `async_unload_entry`, `async_migrate_entry`, `PLATFORMS` y los reexports). El resto se movió a cuatro módulos nuevos: `coordinator.py` (700), `services.py` (662), `cut_actions.py` (277) y `storage.py` (31).
+- `EpeCoordinator` se compone con dos mixins —`EpeCutActions` (el camino del CUT) y `EpeServices` (el resto de los `svc_*`)— declarados **antes** de `DataUpdateCoordinator` para que el MRO resuelva primero los métodos propios. Los mixins no heredan de nada y sólo importan tipos bajo `TYPE_CHECKING`, así que no hay ciclos de import.
+- El registro de servicios sale de `async_setup_entry` a `async_register_services()` / `async_unregister_services()` en `services.py`, con los mismos 12 nombres y los mismos esquemas `voluptuous`.
+- CI: el job de lint instala ruff **desde `requirements_test.txt`** en vez de `pip install ruff` sin pin, para que la versión de CI y la local no se separen.
+
+### Agregado
+
+- **[docs/arquitectura.md](docs/arquitectura.md)**: mapa de módulos, grafo de dependencias, tabla de qué función vive en cada archivo y cómo funciona la composición con mixins. README suma la sección "Cómo está organizado el código".
+- `tools/ast_equivalencia.py`: compara el **AST de cada función** entre dos revisiones y falla si un cuerpo o una firma cambian. Es la prueba de que esta fase fue un movimiento de código.
+
+### Sin cambios
+
+- Comportamiento: no se tocó ni un cuerpo de función. Verificado con la herramienta de arriba — **61 funciones con AST idéntico** (58 en otro archivo) y sólo dos cuerpos distintos, `async_setup_entry` y `async_unload_entry`, por el bloque de registro que se movió; para esos dos se comparan las sentencias movidas una por una.
+- Cálculos (`billing.py`, `cut.py`), entidades (`unique_id`, `entity_id`, `state_class`), servicios (nombres, esquemas y respuestas) y los 113 tests, que pasan sin tocar nada más que imports.
+
 ## [0.1.47] - 2026-12-06 — Fase 9: el CUT se busca solo
 
 **Rango (contenido):** ver el PR de la fase (sin tocar `manifest.json`: el bump lo hace el mantenedor).

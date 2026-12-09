@@ -316,6 +316,23 @@ usa la tarifa plana `p1`/`p2`/`p3` de `update_tariff`, como antes.
 `sensor.epe_tarifa_datos` expone en `cut_tramos` qué fila y qué fuente se usó en
 cada tramo, y en `detalle_proyectado` el desglose de la proyección.
 
+## Cómo está organizado el código
+
+Desde 0.1.49 el componente está partido por responsabilidad (antes casi todo
+vivía en `__init__.py`):
+
+| Archivo | Qué tiene |
+|---|---|
+| `__init__.py` | El *entry point* de HA: `async_setup_entry` / `async_unload_entry`. |
+| `coordinator.py` | `EpeCoordinator`: stores, consumo del período, dólar, tramos de CUT y el cálculo. |
+| `services.py` | Los servicios que no son del CUT y el alta/baja en el bus, con sus esquemas. |
+| `cut_actions.py` | Descubrir, descargar, parsear y guardar el Cuadro Tarifario. |
+| `storage.py` | `EpeStore`, un documento JSON del `.storage`. |
+| `billing.py` · `cut.py` | El modelo de factura y el parser del CUT: **módulos puros**, sin Home Assistant. |
+
+El mapa completo (qué función está dónde y cómo se componen los mixins) está en
+**[docs/arquitectura.md](docs/arquitectura.md)**.
+
 ## Requisitos
 
 - **Home Assistant ≥ 2025.5** (ver `hacs.json`).
