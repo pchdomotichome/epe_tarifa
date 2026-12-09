@@ -2,6 +2,39 @@
 
 Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); las versiones siguen el `manifest.json` y cada entrada indica el rango de commits que la compone (verificado con `git log <rango>`).
 
+## [0.1.45] - 2026-12-06 — Fase 8b: la factura se calcula con el CUT
+
+**Rango (contenido):** ver el PR de la fase (sin tocar `manifest.json`: el bump lo hace el mantenedor).
+
+### Agregado
+
+- `custom_components/epe_tarifa/billing.py`: el modelo de cálculo, en un módulo **puro** (sin Home Assistant, como `cut.py`). Un período es una lista de **tramos** — el cuadro tarifario de cada mes con los **días que declara la factura** ("Cuadro Tarifario Anterior / Intermedio / Actual") — y de ahí salen cuota, energía, CAP, leyes, IVA y ley 12692. Expone `fancy_total()`, `simulate_bill()`, `period_blocks()`, `split_kwh()`, `marginal_price()`, `band_value()`, `bloque_base_mes()`, `tramo_from_cut()` y `tramos_from_tariff()`.
+- **Bloques del período**: los topes del CUT son mensuales (75/150/300 kWh) y se prorratean por los días de cada tramo → 150/300/600 en un bimestre completo. Se llenan en orden cronológico: cada kWh paga el precio del cuadro vigente el día en que se consumió, así que el precio de un bloque en la factura es el promedio de los cuadros que cruzó.
+- **Bloque base (Decreto 943/2025)**: con subsidio, la bonificación llega sólo hasta el bloque base del período (300 kWh/mes en ene, feb, may, jun, jul, ago y dic; 150 kWh/mes en mar, abr, sep, oct y nov, prorrateado por días) y el excedente paga el precio pleno, que es el último bloque de la fila.
+- **Reparto del consumo por días**: acumulado y truncado a entero, con el resto al último tramo (239 kWh en 11/30/19 días → 43/120/76), que es como reparte EPE.
+- `period.tramos`: `set_period` acepta `tramos` como lista de `{month, dias}` o como texto `YYYY-MM;dias` por línea, y si no se pasa `dias` toma la suma de los tramos. El coordinator resuelve la fila de cada mes con `select_row(zona, subsidio, caracteristica)` sobre el store del CUT — nunca por código, que cambia todos los meses.
+- `update_tariff` acepta `zona`, `subsidio` y `caracteristica`: es la definición del suministro, lo que decide qué fila del CUT se usa (por defecto zona templada cálida, con subsidio, urbano).
+- El store `epe_tarifa.cut` archiva los **últimos cuatro cuadros** en `months`: un bimestre cruza hasta tres.
+- Diagnóstico en `sensor.epe_tarifa_datos`: `cut_tramos` (mes, días, código y fuente de cada tramo), `cut_months`, `cut_zona`, `cut_subsidio` y `detalle_proyectado` (el desglose completo de la proyección).
+- **Oráculo** en `tests/test_billing.py` (25 casos, sin Home Assistant): la factura 6/26 real (239 kWh, 21/08–20/10/2026, con los CUT de agosto, septiembre y octubre de `tests/fixtures`) se reproduce **al centavo** — cuota 7.659,78 · básico 43.573,47 (150 kWh @ 141,7681 + 89 @ 164,5896) · ley 6604 653,60 · ley 7797 2.614,41 · CAP 2.715,50 · IVA 9.720,68 · ley 12692 461,62 · **total 59.739,28**. El criterio pedido era ≤ 0,2 % de tolerancia; el test asserta además la tolerancia para dejar documentado el margen por redondeos de EPE.
+- `tests/test_tramos.py` (9 casos con el fixture `hass`): `set_period` con tramos (lista y texto), errores de formato, la resolución de una fila por mes desde el store, `simulate_bill` devolviendo la factura 6/26 completa, los dos fallbacks (sin CUT y con una zona inexistente) y el archivo por meses.
+- Documentación: **[docs/calculo.md](docs/calculo.md)** con las seis reglas, la tabla del oráculo y la API del módulo; README con la sección "Cálculo de la factura"; `docs/cut.md` actualizado.
+
+### Cambiado
+
+- `fancy_total(kwh, tramos)` y `simulate_bill(kwh, tramos)` reciben los **tramos del período** en lugar de `(tariff, meses)`, y devuelven también `cuota`, `energia`, `ley6604`, `ley7797`, `dias` y el detalle por bloque (`bloques`). Se siguen importando desde `custom_components.epe_tarifa`.
+- `simulate_bill`, la proyección de `_compute()`, `register_bill` e `import_history_csv` usan el modelo nuevo. El servicio `simulate_bill` mantiene su firma (`kwh`).
+- Los sensores "kWh máximo por día banda 1/2" toman los topes de los bloques del período (los del CUT prorrateados) en vez de la constante `BLOCKS`; el marginal puro es el precio del bloque donde cae la proyección, no `p3` fijo.
+- Sin CUT importado todo sigue funcionando con la tarifa plana `p1`/`p2`/`p3`: `tramos_from_tariff()` la convierte en un tramo con los bloques mensuales 75/150/300, equivalente a la tabla anterior en un bimestre.
+
+### Quitado
+
+- `_block_total()` y `_band_value()` de `__init__.py`: el cálculo vive en `billing.py` (`band_value()` es el reemplazo directo).
+
+### Sin cambios (a propósito)
+
+- Ninguna entidad tocada: cero cambios de `state_class`, `unique_id` o `entity_id`; `manifest.json` y los workflows, sin tocar.
+
 ## [0.1.44] - 2026-12-06 — Fase 8a: lectura del Cuadro Tarifario Único
 
 **Rango (contenido):** ver el PR de la fase (sin tocar `manifest.json`: el bump lo hace el mantenedor).

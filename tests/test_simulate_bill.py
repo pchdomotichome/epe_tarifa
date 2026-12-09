@@ -1,4 +1,8 @@
-"""Fase 5: simulate_bill runs as a response service without touching the stores."""
+"""Fase 5: simulate_bill runs as a response service without touching the stores.
+
+Fase 8b: la respuesta sale del modelo nuevo (`billing.simulate_bill` con los
+tramos de CUT del período); sin cuadro importado los tramos son la tarifa plana.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.epe_tarifa import EpeCoordinator, EpeStore, simulate_bill
-from custom_components.epe_tarifa.const import DEFAULT_TARIFF, DOMAIN
+from custom_components.epe_tarifa.const import DOMAIN
 
 
 async def test_simulate_bill_service_returns_response_and_writes_nothing(
@@ -32,6 +36,7 @@ async def test_simulate_bill_service_returns_response_and_writes_nothing(
                 return_response=True,
             )
 
-    assert response == simulate_bill(420, DEFAULT_TARIFF, coordinator.period._data["dias"] / 30.0)
-    assert coordinator.period._data["dias"] == 60
+    assert response == simulate_bill(420, coordinator.tramos())
+    assert response["dias"] == coordinator.period._data["dias"] == 60
+    assert response["total"] > 0
     save.assert_not_awaited()

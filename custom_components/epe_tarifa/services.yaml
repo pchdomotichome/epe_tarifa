@@ -44,6 +44,20 @@ update_tariff:
       name: IVA (%)
       description: Sobre Básico + CAP
       example: 21.0
+    zona:
+      name: Zona tarifaria
+      description: "Zona del suministro en el CUT (templadas calidas, calidas, muy calidas)"
+      example: templadas calidas
+    subsidio:
+      name: Con subsidio
+      description: Si el suministro tiene subsidio (bonificación hasta el bloque base)
+      example: true
+      selector:
+        boolean:
+    caracteristica:
+      name: Característica
+      description: "Urbano, rural, etc. (así se resuelve la fila del CUT sin depender del código)"
+      example: urbano
 
 set_period:
   name: Definir período de facturación
@@ -69,6 +83,17 @@ set_period:
       name: Trifásica por día
       description: Consumo trifásico diario (si no hay factura registrada)
       example: 0
+    tramos:
+      name: Tramos de CUT
+      description: >-
+        Días de cada cuadro tarifario del período, tal como los declara la
+        factura ("Cuadro Tarifario Anterior / Intermedio / Actual"). Lista de
+        {month, dias} o texto `2026-08;11` por línea. Si se pasan tramos y no
+        se pasa `dias`, los días del período son la suma de los tramos.
+      example: |-
+        2026-08;11
+        2026-09;30
+        2026-10;19
 
 register_bill:
   name: Registrar factura real
@@ -206,7 +231,9 @@ import_cut_from_url:
 
 simulate_bill:
   name: Simular factura
-  description: Calcula el desglose de una factura con la tarifa vigente, sin guardar nada.
+  description: >-
+    Calcula el desglose de una factura con los tramos de CUT del período
+    (cuota, bloques, CAP, leyes e IVA), sin guardar nada.
   fields:
     kwh:
       name: kWh

@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
-import math
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -25,6 +24,15 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from . import sensor  # noqa: F401
+from .billing import (
+    DIAS_MES,
+    fancy_total,
+    marginal_price,
+    period_blocks,
+    simulate_bill,
+    tramo_from_cut,
+    tramos_from_tariff,
+)
 from .const import (
     BLOCKS,
     CONF_AHORRO_KWH,
@@ -32,6 +40,7 @@ from .const import (
     CONF_API_KEY,
     CONF_ARS,
     CONF_CAP_BANDS,
+    CONF_CARACTERISTICA,
     CONF_CUOTA,
     CONF_END,
     CONF_FECHA,
@@ -50,15 +59,22 @@ from .const import (
     CONF_SENSOR_EPE,
     CONF_SENSOR_HOME,
     CONF_START,
+    CONF_SUBSIDIO,
     CONF_TOTAL_ARS,
+    CONF_TRAMOS,
     CONF_USD,
+    CONF_ZONA,
     CUT_API_KEY,
     CUT_DOWNLOAD_URL,
+    CUT_KEEP_MONTHS,
     CUT_STORE,
+    DEFAULT_CARACTERISTICA,
     DEFAULT_CUT,
     DEFAULT_DOLAR,
     DEFAULT_PERIOD,
+    DEFAULT_SUBSIDIO,
     DEFAULT_TARIFF,
+    DEFAULT_ZONA,
     DOLAR_STORE,
     DOLAR_URL,
     DOMAIN,
@@ -67,7 +83,7 @@ from .const import (
     SENSORS,
     VERSION_STORAGE,
 )
-from .cut import cut_summary, parse_cut_pdf
+from .cut import cut_summary, parse_cut_pdf, select_row
 from .statistics import publish_bimester_statistics
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,65 +94,17 @@ PLATFORMS = [Platform.SENSOR, Platform.NUMBER]
 # que un valor con `/` o `?` arme otra URL).
 _FILE_HASH = re.compile(r"[A-Za-z0-9._-]{4,128}")
 
+# `YYYY-MM` de un tramo declarado (mes real: 01–12).
+_MES = re.compile(r"^\d{4}-(?:0[1-9]|1[0-2])$")
 
-def _block_total(kwh: float, tariff: dict) -> float:
-    p1 = float(tariff.get("p1", 0))
-    p2 = float(tariff.get("p2", 0))
-    p3 = float(tariff.get("p3", 0))
-    e1 = min(kwh, BLOCKS) * p1
-    e2 = min(max(kwh - BLOCKS, 0), BLOCKS) * p2
-    e3 = max(kwh - 2 * BLOCKS, 0) * p3
-    return e1 + e2 + e3
-
-
-def _band_value(kwh: float, bands: list[dict]) -> float:
-    result = 0.0
-    # kWh proyectado/medido es float; bandas enteras -> floor para no caer en gaps (B8)
-    kwh_floor = math.floor(max(float(kwh), 0.0))
-    for band in bands or []:
-        desde = float(band.get("desde", 0))
-        hasta = float(band.get("hasta", 0))
-        valor = float(band.get("valor", 0))
-        if desde <= kwh_floor <= hasta:
-            return valor
-        if kwh_floor <= hasta and not band.get("desde"):
-            return valor
-    return result
-
-
-def fancy_total(kwh: float, tariff: dict, meses: float) -> dict[str, float]:
-    """Receta EPE: cuota + bloques + impuestos + CAP + IVA + ley 12692."""
-    cuota = float(tariff.get("cuota_servicio", 0)) * meses
-    basico = cuota + _block_total(kwh, tariff)
-    imp = basico * (float(tariff.get("pct_6604", 0)) + float(tariff.get("pct_7797", 0))) / 100
-    cap = _band_value(kwh, tariff.get("cap_bands", [])) * meses
-    iva = (basico + cap) * float(tariff.get("pct_iva", 0)) / 100
-    ley = float(tariff.get("ley12692", 0)) * meses
-    total = basico + imp + cap + iva + ley
-    return {
-        "basico": round(basico, 2),
-        "impuestos": round(imp, 2),
-        "cap": round(cap, 2),
-        "iva": round(iva, 2),
-        "ley12692": round(ley, 2),
-        "total": round(total, 2),
-    }
-
-
-def simulate_bill(kwh: float, tariff: dict, meses: float) -> dict[str, float]:
-    """Simulated bill breakdown for `kwh` with `tariff`; reuses the fancy_total recipe."""
-    ref = fancy_total(kwh, tariff, meses)
-    kwh_f = float(kwh)
-    return {
-        "basico": ref["basico"],
-        "cap": ref["cap"],
-        "leyes": ref["impuestos"],  # leyes 6604 + 7797
-        "iva": ref["iva"],
-        "ley12692": ref["ley12692"],
-        "total": ref["total"],
-        "blended": round(ref["total"] / kwh_f, 2) if kwh_f > 0 else 0.0,
-        "bloque": "P1" if kwh_f <= BLOCKS else ("P2" if kwh_f <= 2 * BLOCKS else "P3"),
-    }
+# El cálculo vive en `billing.py` (módulo puro, sin HA): `fancy_total()` y
+# `simulate_bill()` se reexportan acá por compatibilidad con los imports viejos.
+__all__ = [
+    "EpeCoordinator",
+    "EpeStore",
+    "fancy_total",
+    "simulate_bill",
+]
 
 
 class EpeStore:
@@ -354,6 +322,144 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.warning("epe_tarifa: fallo estadísticas %s → 0 (%s)", entity, exc)
         return 0.0
 
+    # ------------------------------------------------------------- tramos CUT
+
+    @property
+    def zona(self) -> str:
+        """Zona tarifaria del suministro (la fila del CUT se busca por acá)."""
+        return str(self.tariff._data.get(CONF_ZONA) or DEFAULT_ZONA)
+
+    @property
+    def subsidio(self) -> bool:
+        valor = self.tariff._data.get(CONF_SUBSIDIO)
+        return DEFAULT_SUBSIDIO if valor is None else bool(valor)
+
+    @property
+    def caracteristica(self) -> str:
+        return str(self.tariff._data.get(CONF_CARACTERISTICA) or DEFAULT_CARACTERISTICA)
+
+    def _cut_doc(self, month: str | None = None) -> dict | None:
+        """CUT guardado para `month` (o el último importado si no se pide uno)."""
+        cut = self.cut._data
+        months = cut.get("months") or {}
+        if month:
+            doc = months.get(str(month))
+            if isinstance(doc, dict) and doc.get("rows"):
+                return doc
+            if str(cut.get("month") or "") == str(month) and cut.get("rows"):
+                return cut
+            return None
+        return cut if cut.get("rows") else None
+
+    def _cut_tramo(self, month: str | None, dias: float) -> dict | None:
+        """Tramo con la fila del CUT de `month` para el suministro configurado."""
+        doc = self._cut_doc(month)
+        if not doc:
+            return None
+        row = select_row(
+            doc,
+            zona=self.zona,
+            subsidio=self.subsidio,
+            caracteristica=self.caracteristica,
+        )
+        if not row:
+            _LOGGER.warning(
+                "epe_tarifa: el CUT %s no tiene fila para zona=%s subsidio=%s caracteristica=%s",
+                doc.get("month"),
+                self.zona,
+                self.subsidio,
+                self.caracteristica,
+            )
+            return None
+        return tramo_from_cut(doc, row, dias, month)
+
+    def tramos(self, dias: float | None = None) -> list[dict]:
+        """Tramos de CUT del período, en orden cronológico.
+
+        1. Los que declara la factura en `period.tramos` (mes + días), con la
+           fila que salga del CUT de ese mes.
+        2. Si no hay tramos declarados, un único tramo con el último CUT
+           importado y los días del período.
+        3. Sin CUT importado (o sin fila para el suministro), la tarifa plana
+           vigente: el cálculo nunca se queda sin tabla.
+        """
+        period = self.period._data
+        dias = float(dias) if dias else float(period.get("dias") or 60)
+        declarados = period.get(CONF_TRAMOS) or []
+        armados: list[dict] = []
+        for item in declarados:
+            if not isinstance(item, Mapping):
+                continue
+            dias_tramo = float(item.get("dias") or 0)
+            if dias_tramo <= 0:
+                continue
+            month = str(item.get("month") or "") or None
+            row = item.get("row")
+            if isinstance(row, Mapping) and row.get("blocks"):
+                # Snapshot guardado con el período: manda sobre el store.
+                armados.append(
+                    {
+                        "month": month or "",
+                        "dias": dias_tramo,
+                        "codigo": row.get("codigo"),
+                        "row": dict(row),
+                        "cap_bands": list(item.get("cap_bands") or []),
+                        "taxes": dict(item.get("taxes") or {}),
+                        "subsidio": row.get("subsidio"),
+                        "fuente": "period",
+                    }
+                )
+                continue
+            tramo = self._cut_tramo(month, dias_tramo)
+            if tramo is None:
+                _LOGGER.debug("epe_tarifa: sin CUT para el tramo %s; se usa la tarifa plana", month)
+                tramo = tramos_from_tariff(self.tariff._data, dias_tramo / DIAS_MES)[0]
+                tramo["month"] = month or ""
+            armados.append(tramo)
+        if armados:
+            return armados
+        tramo = self._cut_tramo(None, dias)
+        if tramo is not None:
+            return [tramo]
+        return tramos_from_tariff(self.tariff._data, dias / DIAS_MES)
+
+    @staticmethod
+    def _parse_tramos(value: Any) -> list[dict]:
+        """Normaliza el campo `tramos` de `set_period`.
+
+        Acepta una lista de dicts (`{month, dias}`), una lista de strings o un
+        texto con una línea por tramo: `2026-08;11`.
+        """
+        if isinstance(value, str):
+            value = [line for line in value.replace(",", "\n").splitlines() if line.strip()]
+        out: list[dict] = []
+        for item in value or []:
+            month: str | None = None
+            dias = 0.0
+            if isinstance(item, Mapping):
+                month = str(item.get("month") or "").strip() or None
+                try:
+                    dias = float(item.get("dias") or 0)
+                except (TypeError, ValueError) as exc:
+                    raise HomeAssistantError(f"tramo con días inválidos: {item!r}") from exc
+            elif isinstance(item, str):
+                partes = [p.strip() for p in item.replace(":", ";").split(";")]
+                if len(partes) < 2:
+                    raise HomeAssistantError(f"tramo inválido: {item!r} (formato `YYYY-MM;dias`)")
+                month = partes[0] or None
+                try:
+                    dias = float(partes[1].replace(",", "."))
+                except ValueError as exc:
+                    raise HomeAssistantError(f"tramo con días inválidos: {item!r}") from exc
+            else:
+                raise HomeAssistantError(f"tramo inválido: {item!r}")
+            if month and not _MES.match(month):
+                raise HomeAssistantError(f"mes inválido en el tramo: {month!r} (formato `YYYY-MM`)")
+            if dias <= 0:
+                raise HomeAssistantError(f"tramo sin días: {item!r}")
+            out.append({"month": month, "dias": dias})
+        return out
+
     def _window(self, period: dict) -> tuple[dt.datetime, dt.datetime]:
         local = dt_util.get_time_zone(self.hass.config.time_zone)
         start = dt.datetime.strptime(str(period.get("start", "")), "%Y-%m-%d").replace(tzinfo=local)
@@ -487,14 +593,20 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             kwh_red_proj = (kwh_epe_actual / dias_transcurridos) * dias
         else:
             kwh_red_proj = 0.0
-        proyectado = fancy_total(kwh_red_proj, tariff, meses)
+        # Fase 8b: el cálculo usa las filas del CUT de cada tramo del período.
+        tramos = self.tramos(dias)
+        proyectado = fancy_total(kwh_red_proj, tramos)
 
         # Tope de consumo diario para no pasar cada banda en el bimestre en curso.
+        # Los topes salen de los bloques del período (los del CUT, prorrateados).
         promedio_dia_actual = kwh_epe_actual / dias_transcurridos if dias_transcurridos else 0.0
         dias_restantes = dias_para_cierre if (dias_para_cierre or 0) > 0 else 0
+        topes = [float(e["hasta"]) for e in period_blocks(tramos, kwh_red_proj / meses if meses else 0.0) if e["hasta"]]
+        tope_b1 = topes[0] if topes else float(BLOCKS)
+        tope_b2 = topes[1] if len(topes) > 1 else tope_b1 * 2
         if dias_restantes:
-            max_dia_b1 = max(BLOCKS - kwh_epe_actual, 0.0) / dias_restantes
-            max_dia_b2 = max(2 * BLOCKS - kwh_epe_actual, 0.0) / dias_restantes
+            max_dia_b1 = max(tope_b1 - kwh_epe_actual, 0.0) / dias_restantes
+            max_dia_b2 = max(tope_b2 - kwh_epe_actual, 0.0) / dias_restantes
         else:
             max_dia_b1 = max_dia_b2 = 0.0
 
@@ -505,11 +617,20 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         blended = proyectado["total"] / kwh_red_proj if kwh_red_proj > 0 else 0.0
 
-        marginal_puro = float(tariff.get("p3", 0))
+        # Marginal: el precio del próximo kWh en el bloque donde cae la proyección.
+        impuestos = dict(tramos[-1].get("taxes") or {}) if tramos else {}
+        marginal_puro = marginal_price(kwh_red_proj, tramos) or float(tariff.get("p3", 0))
         marginal_fiscal = (
             marginal_puro
-            * (1 + (float(tariff.get("pct_6604", 0)) + float(tariff.get("pct_7797", 0))) / 100)
-            * (1 + float(tariff.get("pct_iva", 0)) / 100)
+            * (
+                1
+                + (
+                    float(impuestos.get("pct_6604", tariff.get("pct_6604", 0)))
+                    + float(impuestos.get("pct_7797", tariff.get("pct_7797", 0)))
+                )
+                / 100
+            )
+            * (1 + float(impuestos.get("pct_iva", tariff.get("pct_iva", 0))) / 100)
         )
 
         values["kwh_red_periodo_anterior"] = round(kwh_epe_bill, 2)
@@ -543,6 +664,21 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         attrs["cut_cap_bands"] = len(cut.get("cap_bands") or [])
         attrs["cut_imported"] = cut.get("imported")
         attrs["cut_file_hash"] = cut.get("file_hash")
+        attrs["cut_months"] = sorted(cut.get("months") or {})
+        attrs["cut_zona"] = self.zona
+        attrs["cut_subsidio"] = self.subsidio
+        # Tramos usados en el cálculo (sin las filas completas: no entran en los
+        # atributos de una entidad).
+        attrs["cut_tramos"] = [
+            {
+                "month": t.get("month"),
+                "dias": t.get("dias"),
+                "codigo": t.get("codigo"),
+                "fuente": t.get("fuente"),
+            }
+            for t in tramos
+        ]
+        attrs["detalle_proyectado"] = proyectado
 
         total_factura = 0.0
         desvio = 0.0
@@ -646,6 +782,12 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             bands = self._parse_cap_bands_csv(str(patch["cap_bands_csv"]))
             if bands:
                 self.tariff._data["cap_bands"] = bands
+        # Suministro: con qué fila del CUT se calcula (Fase 8b).
+        for key in (CONF_ZONA, CONF_CARACTERISTICA):
+            if patch.get(key):
+                self.tariff._data[key] = str(patch[key]).strip()
+        if CONF_SUBSIDIO in patch:
+            self.tariff._data[CONF_SUBSIDIO] = bool(patch[CONF_SUBSIDIO])
         await self.tariff.async_save(dict(self.tariff._data))
         await self.async_recompute()
         return dict(self.tariff._data)
@@ -681,15 +823,21 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             period["dias"] = float(data["dias"])
         if "trifasica_dia" in data:
             period["trifasica_dia"] = round(float(data["trifasica_dia"]), 3)
+        if CONF_TRAMOS in data:
+            # Los días de cada CUT los declara la factura ("Cuadro Tarifario
+            # Anterior / Intermedio / Actual"); no se deducen del calendario.
+            tramos = self._parse_tramos(data[CONF_TRAMOS])
+            period[CONF_TRAMOS] = tramos
+            if tramos and not data.get("dias"):
+                period["dias"] = sum(t["dias"] for t in tramos)
         await self.period.async_save(period)
         await self.async_recompute()
         return dict(self.period._data)
 
     async def svc_simulate_bill(self, call: ServiceCall) -> dict:
-        """Simulate a bill with the current tariff; read-only, stores nothing."""
+        """Simula una factura con los tramos de CUT del período; no guarda nada."""
         kwh = float(call.data["kwh"])
-        meses = float(self.period._data.get("dias", 60)) / 30.0
-        return simulate_bill(kwh, self.tariff._data, meses)
+        return simulate_bill(kwh, self.tramos())
 
     async def svc_register_bill(self, call: ServiceCall) -> dict:
         data = call.data
@@ -745,7 +893,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         else:
             ahorro_ars = ahorro_kwh * blended_real
         ahorro_usd = ahorro_ars / dolar if dolar else None
-        proyectado = fancy_total(kwh_meter, self.tariff._data, dias / 30.0)["total"] if kwh_meter > 0 else 0.0
+        proyectado = fancy_total(kwh_meter, self.tramos(dias))["total"] if kwh_meter > 0 else 0.0
         desvio = (total_ars - proyectado) / total_ars * 100 if total_ars > 0 else 0.0
 
         record = {
@@ -857,12 +1005,11 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         savings = [rec["saved"] for rec in records if rec.get("saved")]
         savings.sort(key=lambda x: str(x.get("fecha", "")))
         # B4: ordenar bills (last_bill=bills[-1]) + reconstruir proyectado
-        tariff = self.tariff._data
         for b in bills:
             dias = self._bill_dias(b)
             kwh = float(b.get("kwh_meter", 0) or 0)
             b["dias"] = dias
-            b["proyectado"] = fancy_total(kwh, tariff, dias / 30.0)["total"] if kwh > 0 else 0.0
+            b["proyectado"] = fancy_total(kwh, self.tramos(dias))["total"] if kwh > 0 else 0.0
         bills.sort(key=lambda x: (str(x.get("end", "")), str(x.get("fecha", ""))))
         self.bills._data["list"] = bills
         self.savings._data["list"] = savings
@@ -1126,6 +1273,7 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "bytes": len(data),
             }
         )
+        parsed["months"] = self._archive_cut(parsed)
         await self.cut.async_save(parsed)
         empty = not parsed.get("rows")
         self._set_repair("cut_parse", empty, "cut_parse_empty", {"source": url})  # P11
@@ -1133,6 +1281,19 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.warning("epe_tarifa: el CUT descargado no tiene filas reconocibles (%s)", url)
         await self.async_recompute()  # refresca los atributos de diagnóstico
         return cut_summary(parsed)
+
+    def _archive_cut(self, parsed: dict, keep: int = CUT_KEEP_MONTHS) -> dict:
+        """Archiva el CUT por mes: un bimestre cruza hasta tres cuadros (8b)."""
+        months = dict(self.cut._data.get("months") or {})
+        month = str(parsed.get("month") or "")
+        if month and parsed.get("rows"):
+            months[month] = {
+                key: parsed.get(key)
+                for key in ("month", "vigencia", "rows", "cap_bands", "taxes", "file_hash", "source", "imported")
+            }
+        for viejo in sorted(months)[: max(len(months) - keep, 0)]:
+            months.pop(viejo, None)
+        return months
 
     async def _download_cut(self, url: str, api_key: str) -> bytes:
         """GET del PDF con la x-api-key del sitio; errores como HomeAssistantError."""
@@ -1208,6 +1369,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 vol.Optional(CONF_PCT_IVA): vol.Coerce(float),
                 vol.Optional(CONF_CAP_BANDS): cv.ensure_list,
                 vol.Optional("cap_bands_csv"): cv.string,
+                vol.Optional(CONF_ZONA): cv.string,
+                vol.Optional(CONF_SUBSIDIO): cv.boolean,
+                vol.Optional(CONF_CARACTERISTICA): cv.string,
             }
         ),
         coordinator.svc_update_tariff,
@@ -1221,6 +1385,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 vol.Optional("dias"): cv.positive_float,
                 vol.Optional(CONF_KWH_METER): cv.positive_float,
                 vol.Optional("trifasica_dia"): vol.All(vol.Coerce(float), vol.Range(min=0)),
+                vol.Optional(CONF_TRAMOS): vol.Any(cv.string, list),
             }
         ),
         coordinator.svc_set_period,

@@ -23,7 +23,12 @@ CUT_DOWNLOAD_URL = "https://epe.santafe.gov.ar/institucional-api/download/{file_
 CUT_API_KEY = "d745e6f4-6dd6-41b8-9a21-859e9bd1284b"
 CUT_STORE = "epe_tarifa.cut"
 
-# El CUT importado vive aparte de la tarifa vigente: la Fase 8a sólo lo guarda.
+# Cuántos meses de CUT se conservan en el store: un bimestre cruza como mucho
+# tres cuadros tarifarios (anterior / intermedio / actual).
+CUT_KEEP_MONTHS = 4
+
+# El CUT importado vive aparte de la tarifa vigente. `months` es el archivo por
+# mes que usa el cálculo (Fase 8b) cuando el período cruza varios cuadros.
 DEFAULT_CUT = {
     "month": None,
     "vigencia": None,
@@ -34,12 +39,22 @@ DEFAULT_CUT = {
     "file_hash": None,
     "source": None,
     "imported": None,
+    "months": {},
 }
 
-BLOCKS = 150  # primeros/segundos 150 kWh
+BLOCKS = 150  # tope del primer bloque en un bimestre completo (75 kWh/mes)
+
+# Suministro: qué fila del CUT corresponde. Los códigos cambian de mes (`1AG` en
+# octubre, `1AD` en noviembre), así que la fila se resuelve por estos campos.
+DEFAULT_ZONA = "templadas calidas"
+DEFAULT_SUBSIDIO = True
+DEFAULT_CARACTERISTICA = "urbano"
 
 DEFAULT_TARIFF = {
     "month": "2026-08",
+    "zona": DEFAULT_ZONA,
+    "subsidio": DEFAULT_SUBSIDIO,
+    "caracteristica": DEFAULT_CARACTERISTICA,
     "cuota_servicio": 3560.17,
     "p1": 231.7594,
     "p2": 259.4194,
@@ -63,6 +78,9 @@ DEFAULT_PERIOD = {
     "dias": 60,
     "kwh_meter": 359,
     "trifasica_dia": 0.0,
+    # Tramos de CUT del período: los días que declara la factura ("Cuadro
+    # Tarifario Anterior / Intermedio / Actual"). Vacío → se usa el CUT vigente.
+    "tramos": [],
 }
 
 DEFAULT_DOLAR = {
@@ -150,3 +168,7 @@ CONF_AHORRO_KWH = "ahorro_kwh"
 CONF_AHORRO_USD = "ahorro_usd"
 CONF_FILE_HASH = "file_hash"
 CONF_API_KEY = "api_key"
+CONF_ZONA = "zona"
+CONF_SUBSIDIO = "subsidio"
+CONF_CARACTERISTICA = "caracteristica"
+CONF_TRAMOS = "tramos"

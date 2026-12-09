@@ -1,8 +1,8 @@
 # Cuadro Tarifario Único (CUT) — parser (Fase 8a)
 
 Esta nota describe **qué lee** la integración del PDF del CUT de la EPE, **qué guarda**
-y **qué todavía no hace**. La Fase 8a es sólo lectura: ni la tarifa vigente ni
-`fancy_total()` cambiaron una coma.
+y **qué todavía no hace**. El parser es sólo lectura; el **cálculo** que usa estas
+filas está en [docs/calculo.md](calculo.md) (Fase 8b).
 
 ## De dónde sale el PDF
 
@@ -124,25 +124,24 @@ Convenciones importantes:
   `cut_codigos`, `cut_cap_bands`, `cut_imported`, `cut_file_hash`.
 - Descarga de diagnóstico (`diagnostics.py`): el mismo resumen, sin la tabla.
 
-## Qué NO hace la Fase 8a
+## Qué hace la Fase 8b con estas filas
 
-- **No cambia ningún cálculo.** `fancy_total()` sigue con la tabla fija de 3
-  bloques (150/150/∞) y el CAP de la tarifa vigente.
-- No elige fila por `tarifa_codigo`, no aplica la bonificación del
-  Decreto 943/2025 al bloque base, no prorratea por días entre dos CUTs.
-- No programa descargas automáticas: la importación es manual (servicio).
+El cálculo de la factura ya usa las filas del CUT: cada período se describe
+como una lista de **tramos** (mes del cuadro + días declarados por la factura),
+los bloques mensuales se prorratean por esos días, la bonificación del
+Decreto 943/2025 se aplica sólo sobre el bloque base y el CAP sale del último
+cuadro del período. El modelo, las reglas y el oráculo (factura 6/26
+reproducida al centavo) están en **[docs/calculo.md](calculo.md)**.
 
-## Fase 8b (siguiente)
+Lo que sigue sin hacer el parser:
 
-1. Elegir la fila del CUT por `tarifa_codigo` (opción de configuración) o, si no
-   hay, por el consumo del período.
-2. Pasar a **4 bloques bimestrales** (150 / 300 / 600 / excedente).
-3. Fila con subsidio: bonificación **sólo sobre el bloque base del período**
-   (300 kWh/mes en ene, feb, may, jun, jul, ago y dic; 150 kWh/mes en mar, abr,
-   sep, oct y nov, Decreto 943/2025 art. 6) y el excedente a precio pleno.
-4. Prorrateo por días y por kWh cuando el bimestre cruza hasta tres CUTs.
-5. Validación contra una factura real emitida (oráculo), con los CUT de los meses
-   que cubre el período.
+- No elige la fila por `tarifa_codigo` (`1AG0 CS`): `parse_tarifa_codigo()` lo
+  interpreta, pero el suministro se configura con zona + subsidio +
+  característica (`update_tariff`).
+- No programa descargas automáticas: la importación es manual (servicio). El
+  store conserva los últimos cuatro meses (`months`), que es lo que necesita un
+  bimestre que cruza hasta tres cuadros.
+- No lee la tarifa social (Decreto provincial 449/2011) ni usa el IVA del 27 %.
 
 ## Tests
 

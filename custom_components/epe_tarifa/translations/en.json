@@ -274,7 +274,7 @@
     },
     "simulate_bill": {
       "name": "Simulate bill",
-      "description": "Calculates the bill breakdown with the current tariff; nothing is stored.",
+      "description": "Returns the bill breakdown for a given consumption using the period's CUT segments; stores nothing.",
       "fields": {
         "kwh": {
           "name": "kWh",
