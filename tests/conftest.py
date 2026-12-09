@@ -147,6 +147,10 @@ CUT_PAGES: list[list[str]] = [
 
 CUT_TEXT = "\n".join("\n".join(page) + "\n\f" for page in CUT_PAGES)
 
+# `fileHash` de los PDFs publicados (inventados, con la forma de los reales).
+CUT_HASH_OCTUBRE = "5acb3ae9-59e6-4c7b-a2b1-cad481ff0f7f"
+CUT_HASH_SEPTIEMBRE = "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"
+
 
 def _pdf_escape(line: str) -> str:
     return line.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
@@ -207,3 +211,46 @@ def cut_text() -> str:
 def cut_pdf() -> bytes:
     """CUT sintético de 5 páginas como PDF en memoria."""
     return build_pdf(CUT_PAGES)
+
+
+# --------------------------------------------------- listado de la página (9)
+
+# La página de la EPE es Astro: serializa las props de cada archivo dentro de
+# un atributo HTML, con las comillas escapadas como `&quot;`. Esto reproduce esa
+# forma con dos cuadros residenciales (septiembre y octubre) y uno NO
+# residencial, que el parser tiene que ignorar.
+CUT_PAGE_ITEMS = [
+    ("263", "Cuadro Tarifario Octubre 2026", "CUT_Residencial_Octubre_2026.pdf", CUT_HASH_OCTUBRE),
+    ("262", "Cuadro Tarifario Septiembre 2026", "CUT_Residencial_Septiembre_2026.pdf", CUT_HASH_SEPTIEMBRE),
+    (
+        "261",
+        "Cuadro Tarifario No Residencial Octubre 2026",
+        "CUT_No_Residencial_Octubre_2026.pdf",
+        "99999999-8888-7777-6666-555555555555",
+    ),
+]
+
+
+def build_cut_page(items: list[tuple[str, str, str, str]] | None = None) -> str:
+    """HTML sintético de la página de cuadros tarifarios (props escapadas)."""
+    props = ",".join(
+        "[0,{"
+        f"&quot;id&quot;:[0,&quot;{id_}&quot;],"
+        f"&quot;title&quot;:[0,&quot;{title}&quot;],"
+        f"&quot;fileName&quot;:[0,&quot;{file_name}&quot;],"
+        f"&quot;fileHash&quot;:[0,&quot;{file_hash}&quot;]"
+        "}]"
+        for id_, title, file_name, file_hash in (CUT_PAGE_ITEMS if items is None else items)
+    )
+    return (
+        "<!DOCTYPE html><html><head><title>Usuarios</title></head><body>"
+        "<h1>Cuadros tarifarios</h1>"
+        f'<astro-island uid="Z1xk" props="{{&quot;files&quot;:[1,[{props}]]}}"></astro-island>'
+        "</body></html>"
+    )
+
+
+@pytest.fixture
+def cut_page() -> str:
+    """Página sintética con 2 CUT residenciales y 1 no residencial."""
+    return build_cut_page()
