@@ -28,7 +28,8 @@ CUT_STORE = "epe_tarifa.cut"
 CUT_KEEP_MONTHS = 4
 
 # El CUT importado vive aparte de la tarifa vigente. `months` es el archivo por
-# mes que usa el cálculo (Fase 8b) cuando el período cruza varios cuadros.
+# mes que usa el cálculo (Fase 8b) cuando el período cruza varios cuadros, y
+# `available*` es lo último que se vio publicado en la página (Fase 9).
 DEFAULT_CUT = {
     "month": None,
     "vigencia": None,
@@ -40,7 +41,14 @@ DEFAULT_CUT = {
     "source": None,
     "imported": None,
     "months": {},
+    "available": [],
+    "available_month": None,
+    "available_checked": None,
 }
+
+# Claves del store del CUT que describen lo publicado, no lo importado: hay que
+# conservarlas cuando se guarda un cuadro nuevo.
+CUT_DISCOVERY_KEYS = ("available", "available_month", "available_checked")
 
 BLOCKS = 150  # tope del primer bloque en un bimestre completo (75 kWh/mes)
 
