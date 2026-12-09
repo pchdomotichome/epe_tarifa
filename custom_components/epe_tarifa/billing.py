@@ -105,14 +105,6 @@ def _mes_numero(value: Any) -> int | None:
     return None
 
 
-def bloque_base_mes(month: Any, default: float = 150.0) -> float:
-    """Bloque base bonificado (kWh/mes) del mes de `month` (Decreto 943/2025)."""
-    mes = _mes_numero(month)
-    if mes is None:
-        return default
-    return BLOQUE_BASE_MES.get(mes, default)
-
-
 def _tramos_lista(tramos: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Normaliza el argumento: un tramo suelto o una lista; descarta los vacíos."""
     if isinstance(tramos, Mapping):
@@ -136,19 +128,6 @@ def dias_total(tramos: Sequence[Mapping[str, Any]]) -> float:
 def _row(tramo: Mapping[str, Any]) -> dict[str, Any]:
     row = tramo.get("row")
     return dict(row) if isinstance(row, Mapping) else {}
-
-
-def _subsidio(tramos: Sequence[Mapping[str, Any]], override: bool | None) -> bool:
-    """Si el período es con subsidio: el parámetro manda; si no, la última fila."""
-    if override is not None:
-        return bool(override)
-    for tramo in reversed(tramos):
-        if tramo.get("subsidio") is not None:
-            return bool(tramo.get("subsidio"))
-        row = _row(tramo)
-        if row.get("subsidio") is not None:
-            return bool(row.get("subsidio"))
-    return False
 
 
 def row_blocks(row: Mapping[str, Any], kwh_mes: float = 0.0) -> list[dict[str, Any]]:
@@ -228,9 +207,10 @@ def period_blocks(
 ) -> list[dict[str, Any]]:
     """Escalones del período: ``[{"bloque": idx, "hasta": tope_acumulado}]``.
 
-    Los topes del CUT son mensuales; cada tramo aporta ``tope × dias / 30``. Con
-    subsidio, los bloques bonificados se recortan al bloque base del período
-    (Decreto 943/2025) y el resto va al bloque pleno (el último de la fila).
+    Los topes del CUT son mensuales; cada tramo aporta ``tope × dias / 30``. El
+    subsidio no recorta escalones: ya está expresado en la fila que se eligió
+    (``select_row(..., subsidio=True)``) y en su sub-tabla por consumo mensual
+    (``row_blocks``). Acá sólo se precian los bloques tal como los publica el CUT.
     """
     tramos = list(tramos)
     if not tramos:
@@ -239,10 +219,6 @@ def period_blocks(
     n_bloques = max((len(b) for b in bloques_por_tramo), default=0)
     if n_bloques == 0:
         return []
-
-    base: float | None = None
-    if _subsidio(tramos, subsidio):
-        base = sum(bloque_base_mes(t.get("month")) * _f(t.get("dias")) / DIAS_MES for t in tramos)
 
     escalones: list[dict[str, Any]] = []
     previo = 0.0
@@ -258,14 +234,10 @@ def period_blocks(
         if tope is None:
             escalones.append({"bloque": idx, "hasta": None})
             return escalones
-        if base is not None:
-            tope = min(tope, base)
         if tope <= previo + _EPS:
-            continue  # bloque que el bloque base deja sin lugar
+            continue
         escalones.append({"bloque": idx, "hasta": tope})
         previo = tope
-        if base is not None and tope >= base - _EPS:
-            break
     escalones.append({"bloque": n_bloques - 1, "hasta": None})
     return escalones
 

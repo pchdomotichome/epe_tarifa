@@ -52,11 +52,12 @@ tramo (`fuente: cut` o `fuente: tarifa`).
    paga el precio del cuadro vigente el día en que se consumió, en el bloque
    donde cae. Por eso el precio que imprime la factura para un bloque es un
    **promedio** de los tres cuadros.
-4. **Bloque base (Decreto 943/2025)**: con subsidio, la bonificación llega sólo
-   hasta el bloque base del período — 300 kWh/mes en ene, feb, may, jun, jul,
-   ago y dic; 150 kWh/mes en mar, abr, sep, oct y nov — prorrateado por los días
-   de cada tramo. El excedente paga **precio pleno**, que es el último bloque de
-   la fila (el mismo valor que la fila sin subsidio).
+4. **Subsidio**: no recorta bloques. La fila CON SUBSIDIO del CUT ya trae sus
+   propios precios por escalón y su propia sub-tabla según el consumo mensual
+   (`hasta 350 kWh/mes` y `mayor a 350`, con precios distintos). Pasar el primer
+   bloque **no** salta al precio del excedente: se paga el escalón que
+   corresponde. El "bloque base" del Decreto 943/2025 está expresado en los
+   cortes del propio cuadro (75/150/300 kWh/mes), así que no se modela aparte.
 5. **CAP e impuestos** salen del **último** CUT del período. El CAP es la banda
    del consumo *del período* multiplicada por los meses (`dias / 30`).
 6. `total = básico + ley 6604 + ley 7797 + CAP + IVA + ley 12692`, con el
@@ -85,9 +86,9 @@ septiembre y 19 de octubre. El modelo reproduce **cada renglón al centavo**
 Cómo se arma el bloque 1 (150 kWh, tope del período): 43 kWh de agosto @
 148,39307 + 107 kWh de septiembre @ 139,10579 → promedio **141,7681**. El resto
 (13 kWh de septiembre @ 161,28763 + 76 de octubre @ 165,15433) cae en el bloque
-2 → promedio **164,5896**. El bloque base del período es
-`300 × 11/30 + 150 + 150 × 19/30 = 355 kWh`: el consumo (239) entra entero, así
-que no hay excedente a precio pleno.
+2 → promedio **164,5896**. El tercer escalón del período arranca en 600 kWh, así
+que un consumo de 239 se queda en los dos primeros y nunca toca el precio del
+excedente.
 
 ## API del módulo
 
