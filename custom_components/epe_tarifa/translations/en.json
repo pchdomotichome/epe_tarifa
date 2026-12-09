@@ -299,6 +299,24 @@
           "description": "Forces the YYYY-MM month when the PDF does not state it"
         }
       }
+    },
+    "import_cut_latest": {
+      "name": "Import the latest published CUT",
+      "description": "Reads the EPE page, picks the most recent residential tariff table and imports it when it is new.",
+      "fields": {
+        "check": {
+          "name": "Check only",
+          "description": "Look at what is published without downloading anything"
+        },
+        "force": {
+          "name": "Force",
+          "description": "Import again even if that month is already stored"
+        },
+        "api_key": {
+          "name": "API key",
+          "description": "Overrides the site's public x-api-key (optional)"
+        }
+      }
     }
   },
   "issues": {
@@ -325,6 +343,14 @@
     "cut_parse_empty": {
       "title": "EPE Tarifa: tariff table without rows",
       "description": "The PDF downloaded from `{source}` was read but no tariff row was recognised."
+    },
+    "cut_page_failed": {
+      "title": "EPE Tarifa: the CUT page could not be read",
+      "description": "The request to the EPE page that publishes the tariff tables failed. Error: {error}"
+    },
+    "cut_list_empty": {
+      "title": "EPE Tarifa: no published CUT was recognised",
+      "description": "`{source}` was read but no CUT_Residencial_* file was recognised; the page may have changed."
     }
   }
 }

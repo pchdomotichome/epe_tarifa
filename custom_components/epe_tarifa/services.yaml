@@ -244,3 +244,28 @@ simulate_bill:
         number:
           min: 0
           step: any
+
+import_cut_latest:
+  name: Importar el ultimo CUT publicado
+  description: >-
+    Lee la pagina de la EPE, se queda con el Cuadro Tarifario residencial mas
+    reciente y lo importa si es nuevo. Idempotente: si ese mes ya esta guardado
+    con el mismo archivo, no descarga nada y responde imported: false.
+  fields:
+    check:
+      name: Solo consultar
+      description: >-
+        Mira que hay publicado y actualiza cut_available_month sin descargar ni
+        guardar ningun cuadro.
+      example: false
+      selector:
+        boolean:
+    force:
+      name: Forzar
+      description: Vuelve a importar aunque ese mes ya este guardado.
+      example: false
+      selector:
+        boolean:
+    api_key:
+      name: API key
+      description: "Sobrescribe la x-api-key publica del sitio (opcional)"

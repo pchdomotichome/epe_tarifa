@@ -65,8 +65,10 @@ from .const import (
     CONF_USD,
     CONF_ZONA,
     CUT_API_KEY,
+    CUT_DISCOVERY_KEYS,
     CUT_DOWNLOAD_URL,
     CUT_KEEP_MONTHS,
+    CUT_PAGE_URL,
     CUT_STORE,
     DEFAULT_CARACTERISTICA,
     DEFAULT_CUT,
@@ -83,7 +85,7 @@ from .const import (
     SENSORS,
     VERSION_STORAGE,
 )
-from .cut import cut_summary, parse_cut_pdf, select_row
+from .cut import cut_summary, latest_cut, parse_cut_list, parse_cut_pdf, select_row
 from .statistics import publish_bimester_statistics
 
 _LOGGER = logging.getLogger(__name__)
@@ -665,6 +667,9 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         attrs["cut_imported"] = cut.get("imported")
         attrs["cut_file_hash"] = cut.get("file_hash")
         attrs["cut_months"] = sorted(cut.get("months") or {})
+        # Fase 9: lo último que se vio publicado en la página de la EPE.
+        attrs["cut_available_month"] = cut.get("available_month")
+        attrs["cut_available_checked"] = cut.get("available_checked")
         attrs["cut_zona"] = self.zona
         attrs["cut_subsidio"] = self.subsidio
         # Tramos usados en el cálculo (sin las filas completas: no entran en los
@@ -1256,31 +1261,17 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not _FILE_HASH.fullmatch(file_hash):
             raise HomeAssistantError(f"file_hash inválido: {file_hash!r}")
         api_key = str(call.data.get(CONF_API_KEY) or CUT_API_KEY)
-        url = CUT_DOWNLOAD_URL.format(file_hash=file_hash)
-
-        data = await self._download_cut(url, api_key)
-        # pdfminer bloquea: parsear en el executor, nunca en el event loop.
-        parsed = await self.hass.async_add_executor_job(parse_cut_pdf, data)
-
-        month = call.data.get(CONF_MONTH)
-        if month:
-            parsed["month"] = str(month)
-        parsed.update(
-            {
-                "file_hash": file_hash,
-                "source": url,
-                "imported": dt_util.utcnow().isoformat(),
-                "bytes": len(data),
-            }
-        )
-        parsed["months"] = self._archive_cut(parsed)
-        await self.cut.async_save(parsed)
-        empty = not parsed.get("rows")
-        self._set_repair("cut_parse", empty, "cut_parse_empty", {"source": url})  # P11
-        if empty:
-            _LOGGER.warning("epe_tarifa: el CUT descargado no tiene filas reconocibles (%s)", url)
-        await self.async_recompute()  # refresca los atributos de diagnóstico
+        parsed = await self._import_cut(file_hash, api_key, call.data.get(CONF_MONTH))
         return cut_summary(parsed)
+
+    async def _save_cut(self, parsed: dict) -> dict:
+        """Guarda el CUT nuevo archivando los meses y sin perder lo publicado."""
+        parsed["months"] = self._archive_cut(parsed)
+        for key in CUT_DISCOVERY_KEYS:
+            if key not in parsed and key in self.cut._data:
+                parsed[key] = self.cut._data[key]
+        await self.cut.async_save(parsed)
+        return parsed
 
     def _archive_cut(self, parsed: dict, keep: int = CUT_KEEP_MONTHS) -> dict:
         """Archiva el CUT por mes: un bimestre cruza hasta tres cuadros (8b)."""
@@ -1294,6 +1285,114 @@ class EpeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for viejo in sorted(months)[: max(len(months) - keep, 0)]:
             months.pop(viejo, None)
         return months
+
+    async def svc_import_cut_latest(self, call: ServiceCall) -> dict:
+        """Descubre el CUT publicado y lo importa si es nuevo (Fase 9).
+
+        Lee la página de la EPE, se queda con el residencial más reciente y lo
+        baja con el mismo camino que `import_cut_from_url`. Es idempotente: si
+        el cuadro de ese mes ya está guardado con ese mismo `fileHash`, no
+        descarga nada y responde `imported: false`. Con `check: true` sólo
+        consulta qué hay publicado (tampoco descarga).
+        """
+        api_key = str(call.data.get(CONF_API_KEY) or CUT_API_KEY)
+        force = bool(call.data.get("force", False))
+        solo_consultar = bool(call.data.get("check", False))
+
+        items = await self._discover_cut()
+        latest = latest_cut(items)
+        if latest is None:
+            self._set_repair("cut_list", True, "cut_list_empty", {"source": CUT_PAGE_URL})  # P11
+            raise HomeAssistantError(
+                f"No se reconoció ningún CUT residencial en {CUT_PAGE_URL} "
+                f"({len(items)} archivos leídos); revisá si cambió la página"
+            )
+        self._set_repair("cut_list", False, "cut_list_empty")
+
+        month = str(latest["month"])
+        file_hash = str(latest["file_hash"])
+        respuesta = {
+            "imported": False,
+            "month": month,
+            "file_name": latest.get("file_name"),
+            "file_hash": file_hash,
+            "title": latest.get("title"),
+            "available": [item["month"] for item in items if item.get("month")],
+            "stored_month": self.cut._data.get("month"),
+        }
+        if solo_consultar:
+            respuesta["reason"] = "check: sólo se consultó lo publicado"
+            return respuesta
+
+        if not force and self._cut_ya_importado(month, file_hash):
+            respuesta["reason"] = f"el CUT de {month} ya está importado"
+            return respuesta
+
+        parsed = await self._import_cut(file_hash, api_key, month)
+        respuesta["imported"] = True
+        respuesta["stored_month"] = parsed.get("month")
+        respuesta["cut"] = cut_summary(parsed)
+        return respuesta
+
+    def _cut_ya_importado(self, month: str, file_hash: str) -> bool:
+        """Si ese mes ya está guardado con ese mismo archivo (mismo `fileHash`)."""
+        cut = self.cut._data
+        guardado = (cut.get("months") or {}).get(month)
+        if guardado is None and str(cut.get("month") or "") == month:
+            guardado = cut
+        return bool(guardado) and str(guardado.get("file_hash") or "") == file_hash
+
+    async def _discover_cut(self) -> list[dict]:
+        """Lista de CUT residenciales publicados, con lo encontrado guardado."""
+        html = await self._download_cut_page(CUT_PAGE_URL)
+        items = parse_cut_list(html)
+        cut = dict(self.cut._data)
+        cut["available"] = items
+        cut["available_month"] = (latest_cut(items) or {}).get("month")
+        cut["available_checked"] = dt_util.utcnow().isoformat()
+        await self.cut.async_save(cut)
+        await self.async_recompute()  # refresca cut_available_month
+        return items
+
+    async def _download_cut_page(self, url: str) -> str:
+        """GET del HTML del listado; errores como HomeAssistantError + Repairs."""
+        try:
+            session = async_get_clientsession(self.hass)
+            timeout = aiohttp.ClientTimeout(total=30)
+            async with session.get(url, timeout=timeout) as resp:
+                resp.raise_for_status()
+                data = await resp.read()
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            self._set_repair("cut_page", True, "cut_page_failed", {"error": str(exc)})  # P11
+            raise HomeAssistantError(f"No se pudo leer la página del CUT: {exc}") from exc
+        self._set_repair("cut_page", False, "cut_page_failed")
+        # La página declara utf-8; si viniera roto, mejor texto con reemplazos
+        # que una excepción de decodificación.
+        return data.decode("utf-8", "replace")
+
+    async def _import_cut(self, file_hash: str, api_key: str, month: str | None = None) -> dict:
+        """Descarga, parsea y guarda el CUT de `file_hash` (camino común)."""
+        url = CUT_DOWNLOAD_URL.format(file_hash=file_hash)
+        data = await self._download_cut(url, api_key)
+        # pdfminer bloquea: parsear en el executor, nunca en el event loop.
+        parsed = await self.hass.async_add_executor_job(parse_cut_pdf, data)
+        if month:
+            parsed["month"] = str(month)
+        parsed.update(
+            {
+                "file_hash": file_hash,
+                "source": url,
+                "imported": dt_util.utcnow().isoformat(),
+                "bytes": len(data),
+            }
+        )
+        await self._save_cut(parsed)
+        empty = not parsed.get("rows")
+        self._set_repair("cut_parse", empty, "cut_parse_empty", {"source": url})  # P11
+        if empty:
+            _LOGGER.warning("epe_tarifa: el CUT descargado no tiene filas reconocibles (%s)", url)
+        await self.async_recompute()  # refresca los atributos de diagnóstico
+        return parsed
 
     async def _download_cut(self, url: str, api_key: str) -> bytes:
         """GET del PDF con la x-api-key del sitio; errores como HomeAssistantError."""
@@ -1479,6 +1578,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ),
         coordinator.svc_import_cut_from_url,
     )
+    _register(
+        "import_cut_latest",
+        vol.Schema(
+            {
+                vol.Optional(CONF_API_KEY): cv.string,
+                vol.Optional("force"): cv.boolean,
+                vol.Optional("check"): cv.boolean,
+            }
+        ),
+        coordinator.svc_import_cut_latest,
+    )
     return True
 
 
@@ -1497,6 +1607,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "import_history_csv",
         "import_cut_month",
         "import_cut_from_url",
+        "import_cut_latest",
         "simulate_bill",
     ):
         if hass.services.has_service(DOMAIN, service):

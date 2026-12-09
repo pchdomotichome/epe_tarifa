@@ -299,6 +299,24 @@
           "description": "Fuerza el mes YYYY-MM si el PDF no lo trae legible"
         }
       }
+    },
+    "import_cut_latest": {
+      "name": "Importar el último CUT publicado",
+      "description": "Lee la página de la EPE, elige el Cuadro Tarifario residencial más reciente y lo importa si es nuevo.",
+      "fields": {
+        "check": {
+          "name": "Sólo consultar",
+          "description": "Mira qué hay publicado sin descargar nada"
+        },
+        "force": {
+          "name": "Forzar",
+          "description": "Vuelve a importar aunque ese mes ya esté guardado"
+        },
+        "api_key": {
+          "name": "API key",
+          "description": "Sobrescribe la x-api-key pública del sitio (opcional)"
+        }
+      }
     }
   },
   "issues": {
@@ -325,6 +343,14 @@
     "cut_parse_empty": {
       "title": "EPE Tarifa: CUT sin filas reconocibles",
       "description": "El PDF descargado desde `{source}` se leyó pero no se reconoció ninguna fila de tarifa."
+    },
+    "cut_page_failed": {
+      "title": "EPE Tarifa: no se pudo leer la pagina del CUT",
+      "description": "Fallo la consulta a la pagina de la EPE donde se publican los cuadros tarifarios. Error: {error}"
+    },
+    "cut_list_empty": {
+      "title": "EPE Tarifa: no se reconocio ningun CUT publicado",
+      "description": "Se leyo `{source}` pero no se reconocio ningun archivo CUT_Residencial_*; puede haber cambiado la pagina."
     }
   }
 }
