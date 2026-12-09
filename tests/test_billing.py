@@ -163,7 +163,9 @@ def test_simulacion_420kwh_no_usa_el_precio_del_excedente() -> None:
     ref = billing.fancy_total(420, tramos)
     assert [b["kwh"] for b in ref["bloques"]] == [150.0, 150.0, 120.0]
     assert ref["bloques"][-1]["precio"] == round(261.40335, 4)
-    assert ref["total"] == round(ref["basico"] + ref["leyes"] + ref["cap"] + ref["iva"] + ref["ley12692"], 2)
+    # El total se calcula con los componentes sin redondear: puede diferir en 1 centavo.
+    suma = ref["basico"] + ref["leyes"] + ref["cap"] + ref["iva"] + ref["ley12692"]
+    assert abs(ref["total"] - suma) <= 0.02
 
 
 def test_sin_subsidio_usa_los_cuatro_bloques() -> None:
