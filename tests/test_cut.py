@@ -262,3 +262,14 @@ def test_parse_cut_list_toma_el_mes_del_titulo() -> None:
     page = build_cut_page([("1", "Cuadro Tarifario Noviembre 2026", "CUT_Residencial_vigente.pdf", "abcd-1234-efgh")])
 
     assert parse_cut_list(page)[0]["month"] == "2026-11"
+
+
+def test_cut_pendiente() -> None:
+    """El binary sensor se enciende sólo con un mes publicado más nuevo."""
+    from custom_components.epe_tarifa.cut import cut_pendiente
+
+    assert cut_pendiente({}) is False
+    assert cut_pendiente({"month": "2026-11"}) is False
+    assert cut_pendiente({"month": "2026-11", "available_month": "2026-11"}) is False
+    assert cut_pendiente({"month": "2026-10", "available_month": "2026-11"}) is True
+    assert cut_pendiente({"month": None, "available_month": "2026-11"}) is True
