@@ -40,7 +40,7 @@ jobs:
       - name: Install ruff
         # Desde requirements_test.txt para que CI y el entorno local usen la
         # misma versión de ruff (un pin suelto cambia el formateo entre medio).
-        run: pip install -r requirements_test.txt ruff
+        run: pip install "$(grep '^ruff' requirements_test.txt)"
       - name: Run ruff check and format check
         run: ruff check . && ruff format --check .
 
