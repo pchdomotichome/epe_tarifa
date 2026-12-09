@@ -38,7 +38,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install ruff
-        run: pip install ruff
+        # Desde requirements_test.txt para que CI y el entorno local usen la
+        # misma versión de ruff (un pin suelto cambia el formateo entre medio).
+        run: pip install -r requirements_test.txt ruff
       - name: Run ruff check and format check
         run: ruff check . && ruff format --check .
 
