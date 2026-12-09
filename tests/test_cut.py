@@ -9,10 +9,13 @@ bandas de CAP e impuestos) pero los números son inventados.
 from __future__ import annotations
 
 import pytest
+from conftest import CUT_HASH_OCTUBRE, CUT_HASH_SEPTIEMBRE, build_cut_page
 
 from custom_components.epe_tarifa.cut import (
     DEFAULT_BLOCK_LIMITS,
     cut_summary,
+    latest_cut,
+    parse_cut_list,
     parse_cut_pdf,
     parse_cut_text,
     parse_tarifa_codigo,
@@ -192,3 +195,70 @@ def test_cut_summary(cut_text: str) -> None:
     assert summary["cap_rangos"][-1] == "5001-999999"
     assert summary["taxes"]["pct_iva"] == 21.0
     assert summary["errors"] == []
+
+
+# ------------------------------------------------- listado publicado (Fase 9)
+
+
+def test_parse_cut_list_solo_residenciales(cut_page: str) -> None:
+    """Los dos residenciales, con mes y fileHash; el no residencial se ignora."""
+    items = parse_cut_list(cut_page)
+
+    assert [item["month"] for item in items] == ["2026-10", "2026-09"]
+    assert [item["file_name"] for item in items] == [
+        "CUT_Residencial_Octubre_2026.pdf",
+        "CUT_Residencial_Septiembre_2026.pdf",
+    ]
+    assert [item["file_hash"] for item in items] == [CUT_HASH_OCTUBRE, CUT_HASH_SEPTIEMBRE]
+    assert items[0]["title"] == "Cuadro Tarifario Octubre 2026"
+    assert all("No_Residencial" not in item["file_name"] for item in items)
+
+
+def test_parse_cut_list_incluye_no_residenciales_si_se_pide(cut_page: str) -> None:
+    """El filtro es una opción: el parser sabe leer los tres archivos."""
+    todos = parse_cut_list(cut_page, solo_residenciales=False)
+
+    assert len(todos) == 3
+    assert todos[-1]["file_name"] == "CUT_No_Residencial_Octubre_2026.pdf"
+
+
+def test_latest_cut_elige_el_mes_mas_nuevo(cut_page: str) -> None:
+    """La página publica el mes actual y el anterior: gana el actual."""
+    elegido = latest_cut(parse_cut_list(cut_page))
+
+    assert elegido["month"] == "2026-10"
+    assert elegido["file_hash"] == CUT_HASH_OCTUBRE
+    # El orden de la página no decide: con septiembre primero, gana octubre igual.
+    items = parse_cut_list(cut_page)
+    assert latest_cut(list(reversed(items)))["month"] == "2026-10"
+
+
+def test_parse_cut_list_descarta_basura() -> None:
+    """Sin fileHash utilizable no hay item (ese valor arma una URL)."""
+    page = build_cut_page([("1", "Cuadro Tarifario Mayo 2026", "CUT_Residencial_Mayo_2026.pdf", "../../etc/passwd")])
+
+    assert parse_cut_list(page) == []
+
+
+def test_parse_cut_list_sin_mes_legible() -> None:
+    """Un archivo sin mes queda en la lista pero no lo elige latest_cut."""
+    page = build_cut_page([("1", "Cuadro Tarifario", "CUT_Residencial_sin_fecha.pdf", "aaaa-bbbb-cccc")])
+    items = parse_cut_list(page)
+
+    assert items[0]["month"] is None
+    assert latest_cut(items) is None
+
+
+def test_parse_cut_list_tolera_html_vacio_o_raro() -> None:
+    """Nunca lanza excepciones: lo que no se entiende es una lista vacía."""
+    assert parse_cut_list("") == []
+    assert parse_cut_list("<html><body>sin nada</body></html>") == []
+    assert parse_cut_list(None) == []
+    assert latest_cut([]) is None
+
+
+def test_parse_cut_list_toma_el_mes_del_titulo() -> None:
+    """Si el nombre del archivo no trae el mes, lo busca en el título."""
+    page = build_cut_page([("1", "Cuadro Tarifario Noviembre 2026", "CUT_Residencial_vigente.pdf", "abcd-1234-efgh")])
+
+    assert parse_cut_list(page)[0]["month"] == "2026-11"

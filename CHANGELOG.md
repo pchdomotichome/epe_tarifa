@@ -2,6 +2,28 @@
 
 Todos los cambios notables de este proyecto. Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); las versiones siguen el `manifest.json` y cada entrada indica el rango de commits que la compone (verificado con `git log <rango>`).
 
+## [0.1.47] - 2026-12-06 — Fase 9: el CUT se busca solo
+
+**Rango (contenido):** ver el PR de la fase (sin tocar `manifest.json`: el bump lo hace el mantenedor).
+
+### Agregado
+
+- **`epe_tarifa.import_cut_latest`**: lee la página de la EPE, elige el cuadro residencial más reciente y lo importa. Cierra el último paso manual — ya no hay que copiar el `fileHash` del HTML. Es **idempotente**: si ese mes ya está guardado con el mismo archivo devuelve `{"imported": false}` sin descargar el PDF, así que se puede disparar con una automatización mensual. Acepta `check` (sólo consultar lo publicado), `force` (reimportar igual) y `api_key`.
+- `cut.parse_cut_list(html)`: entiende cómo Astro serializa las props de cada archivo en la página (comillas escapadas como `&quot;`) y devuelve `{month, file_name, file_hash, title}` por cuadro. Sólo residenciales (`CUT_Residencial_*`); los `CUT_No_Residencial_*` se ignoran. El mes sale del nombre del archivo o del título (`Octubre_2026` → `2026-10`), los `fileHash` que no sirven para armar una URL se descartan y un HTML vacío o cambiado devuelve una lista vacía en vez de una excepción.
+- `cut.latest_cut(items)`: el cuadro de mes más alto, sin depender del orden de la página (la EPE publica sólo el mes actual y el anterior).
+- Atributo **`cut_available_month`** en `sensor.epe_tarifa_datos` (más `cut_available_checked`): el mes más nuevo **publicado**, que comparado con `cut_month` muestra si hay un cuadro nuevo **sin importarlo**. El store `epe_tarifa.cut` guarda el listado completo en `available` y lo conserva al importar.
+- Repairs nuevos: `cut_page_failed` (la página no respondió) y `cut_list_empty` (respondió pero no se reconoció ningún `CUT_Residencial_*`, probablemente cambió el HTML).
+- Tests: el listado se prueba contra una **página sintética** con las props escapadas como el sitio real (`build_cut_page()` en `tests/conftest.py`) — dos residenciales y uno no residencial que tiene que ignorarse — y el servicio cubre la importación, la idempotencia (no vuelve a bajar el PDF), `check`, `force`, la página caída y el listado irreconocible.
+- Documentación: `docs/cut.md` suma "Cómo se descubre el `fileHash`" con el formato de la página, la respuesta del servicio y una plantilla para avisar que hay un CUT nuevo; README actualizado.
+
+### Cambiado
+
+- `import_cut_from_url` y `import_cut_latest` comparten el camino de descarga, parseo y guardado (`_import_cut`), así que los dos archivan por mes y actualizan los mismos diagnósticos. La firma y la respuesta de `import_cut_from_url` no cambian.
+
+### Sin cambios
+
+- Cálculos y entidades: la Fase 9 no toca el modelo de factura ni agrega sensores.
+
 ## [0.1.45] - 2026-12-06 — Fase 8b: la factura se calcula con el CUT
 
 **Rango (contenido):** ver el PR de la fase (sin tocar `manifest.json`: el bump lo hace el mantenedor).

@@ -66,6 +66,7 @@ import io
 import logging
 import re
 import unicodedata
+from html import unescape
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -106,6 +107,19 @@ _CODE = re.compile(r"\b(1[A-Z]{2})\b")
 _DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
 _ISO_MONTH = re.compile(r"\b(\d{4})-(\d{2})\b")
 _CODIGO_FACTURA = re.compile(r"^\s*(1[A-Za-z]{2})\s*(\d)?\s*[-/ ]?\s*([A-Za-z]{1,2}\d?)?\s*$")
+
+# Listado de la página (Astro serializa las props con las comillas escapadas:
+# `&quot;fileName&quot;:[0,&quot;CUT_Residencial_Octubre_2026.pdf&quot;]`).
+_PROP_FILE_NAME = re.compile(r'"fileName"\s*:\s*\[\s*0\s*,\s*"([^"]+?\.pdf)"', re.IGNORECASE)
+_PROP_FILE_HASH = re.compile(r'"fileHash"\s*:\s*\[\s*0\s*,\s*"([^"]+?)"', re.IGNORECASE)
+_PROP_TITLE = re.compile(r'"title"\s*:\s*\[\s*0\s*,\s*"([^"]*?)"', re.IGNORECASE)
+# `CUT_Residencial_*`, nunca `CUT_No_Residencial_*` (que contiene la palabra).
+_ES_RESIDENCIAL = re.compile(r"^cut[\W_]*residencial(?![a-záéíóúñ])", re.IGNORECASE)
+_HASH_VALIDO = re.compile(r"^[A-Za-z0-9._-]{4,128}$")
+_ANIO = re.compile(r"\b(20\d{2})\b")
+# Distancia máxima (caracteres) entre el `fileName` y el `fileHash` del mismo
+# archivo: más lejos que eso ya es otro bloque de props.
+_DISTANCIA_PROPS = 2000
 
 # Encabezados de tabla: ninguna de estas líneas trae valores de tarifa.
 _HEADER_WORDS = (
@@ -896,6 +910,83 @@ def select_row(
             if coincide(row, exacto=exacto):
                 return row
     return None
+
+
+def _mes_de_texto(texto: str) -> str | None:
+    """``"CUT_Residencial_Octubre_2026.pdf"`` → ``"2026-10"`` (None si no se lee)."""
+    plano = _sin_acentos(texto).replace("_", " ").replace("-", " ")
+    anio = _ANIO.search(plano)
+    if not anio:
+        return None
+    for nombre, numero in _MESES.items():
+        if re.search(rf"\b{nombre}\b", plano):
+            return f"{anio.group(1)}-{numero:02d}"
+    return None
+
+
+def _mas_cercano(posiciones: list[tuple[int, str]], desde: int) -> str | None:
+    """Valor de la prop más cercana a `desde` (primero la que sigue)."""
+    siguiente = next(((pos, val) for pos, val in posiciones if pos >= desde), None)
+    anterior = next(((pos, val) for pos, val in reversed(posiciones) if pos < desde), None)
+    candidatos = [c for c in (siguiente, anterior) if c and abs(c[0] - desde) <= _DISTANCIA_PROPS]
+    if not candidatos:
+        return None
+    return min(candidatos, key=lambda c: abs(c[0] - desde))[1]
+
+
+def parse_cut_list(html: str, *, solo_residenciales: bool = True) -> list[dict[str, Any]]:
+    """Archivos de CUT publicados en la página de la EPE. Nunca lanza excepciones.
+
+    La página es Astro y embebe, por archivo, un bloque de props con las
+    comillas escapadas::
+
+        "title":[0,"Cuadro Tarifario Octubre 2026"],
+        "fileName":[0,"CUT_Residencial_Octubre_2026.pdf"],
+        "fileHash":[0,"5acb3ae9-59e6-4c7b-a2b1-cad481ff0f7f"]
+
+    Devuelve ``[{"month", "file_name", "file_hash", "title"}]`` en el orden en
+    que aparecen. Sólo los residenciales (``CUT_Residencial_*``): los
+    ``CUT_No_Residencial_*`` se descartan, igual que cualquier archivo cuyo
+    ``fileHash`` no sirva para armar la URL de descarga.
+    """
+    texto = unescape(str(html or ""))
+    hashes = [(m.start(), m.group(1).strip()) for m in _PROP_FILE_HASH.finditer(texto)]
+    titulos = [(m.start(), m.group(1).strip()) for m in _PROP_TITLE.finditer(texto)]
+    items: list[dict[str, Any]] = []
+    vistos: set[str] = set()
+    for match in _PROP_FILE_NAME.finditer(texto):
+        file_name = match.group(1).strip()
+        if solo_residenciales and not _ES_RESIDENCIAL.match(file_name):
+            continue
+        file_hash = _mas_cercano(hashes, match.end())
+        if not file_hash or not _HASH_VALIDO.match(file_hash):
+            _LOGGER.debug("epe_tarifa: %s sin fileHash utilizable", file_name)
+            continue
+        if file_hash in vistos:
+            continue
+        vistos.add(file_hash)
+        titulo = _mas_cercano(titulos, match.start())
+        items.append(
+            {
+                "month": _mes_de_texto(file_name) or _mes_de_texto(titulo or ""),
+                "file_name": file_name,
+                "file_hash": file_hash,
+                "title": titulo,
+            }
+        )
+    return items
+
+
+def latest_cut(items: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """El CUT publicado más nuevo (por mes); ``None`` si la lista no sirve.
+
+    La página publica sólo el mes actual y el anterior, así que esto es el
+    cuadro vigente. Los archivos sin mes legible se descartan.
+    """
+    con_mes = [item for item in items or [] if item.get("month")]
+    if not con_mes:
+        return None
+    return max(con_mes, key=lambda item: str(item["month"]))
 
 
 def cut_summary(parsed: dict[str, Any]) -> dict[str, Any]:
